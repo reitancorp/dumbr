@@ -60,6 +60,14 @@ test_that("by shuffles within groups and keeps group sizes", {
   expect_true(all(out_a %in% in_a))
 })
 
+test_that("by does not drop rows when the grouping value is NA", {
+  df <- data.frame(g = c("a", "a", NA, "b", NA, "b"), v = 1:6,
+                   stringsAsFactors = FALSE)
+  out <- dumbr(df, by = "g", seed = 1, mark = FALSE)
+  expect_equal(nrow(out), nrow(df))
+  expect_equal(sum(is.na(out$g)), sum(is.na(df$g)))
+})
+
 test_that("sens_cols drops columns", {
   df <- make_df(10)
   out <- dumbr(df, sens_cols = "id", seed = 1, mark = FALSE)
@@ -85,6 +93,14 @@ test_that("synthetic with jitter produces new numeric values in range", {
   expect_true(all(out$score >= min(df$score) & out$score <= max(df$score)))
   # jitter should introduce values not present in the original
   expect_true(any(!(out$score %in% df$score)))
+})
+
+test_that("synthetic preserves missing values in the distribution", {
+  df <- data.frame(x = c(1, 2, NA, 4, NA, 6, 7, NA, 9, 10))
+  out <- dumbr(df, n = 400, method = "synthetic", seed = 1, mark = FALSE)
+  # ~30% NA in the input should be reflected (roughly) in the output
+  expect_gt(sum(is.na(out$x)), 0)
+  expect_lt(abs(mean(is.na(out$x)) - 0.3), 0.1)
 })
 
 test_that("column classes are preserved", {
@@ -141,6 +157,13 @@ test_that("matrices are marked with an attribute, not a column", {
   expect_true(is.matrix(out))
   expect_equal(ncol(out), 3L)
   expect_true(isTRUE(attr(out, "dumb")))
+})
+
+test_that("column names with spaces are preserved", {
+  df <- data.frame(a = 1:5, b = 6:10)
+  names(df) <- c("my col", "another one")
+  out <- dumbr(df, seed = 1, mark = FALSE)
+  expect_equal(names(out), c("my col", "another one"))
 })
 
 test_that("non-data input errors", {

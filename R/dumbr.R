@@ -127,6 +127,7 @@ dumbr <- function(x,
     keep_together <- setdiff(keep_together, by)
   }
 
+  if (length(n) != 1L) stop("`n` must be a single number.", call. = FALSE)
   n <- as.integer(round(n))
   if (is.na(n) || n < 0L) stop("`n` must be a non-negative number.", call. = FALSE)
 
@@ -147,6 +148,7 @@ dumbr <- function(x,
     }
     value_cols <- setdiff(names(d), by)
     groups <- interaction(d[by], drop = TRUE, lex.order = TRUE)
+    groups <- addNA(groups, ifany = TRUE)  # keep rows whose `by` value is NA
     split_rows <- split(seq_len(N), groups)
 
     pieces <- lapply(split_rows, function(rows) {
@@ -154,7 +156,7 @@ dumbr <- function(x,
       gen <- .dumbr_generate(sub[value_cols], length(rows), method,
                              keep_together, jitter, sampler, replace = FALSE)
       cbind(sub[, by, drop = FALSE],
-            as.data.frame(gen, stringsAsFactors = FALSE))
+            as.data.frame(gen, stringsAsFactors = FALSE, check.names = FALSE))
     })
     out_df <- do.call(rbind, pieces)
     out_df <- out_df[, names(d), drop = FALSE]
@@ -163,7 +165,7 @@ dumbr <- function(x,
   } else {
     # --- ungrouped path ------------------------------------------------------
     gen <- .dumbr_generate(d, n, method, keep_together, jitter, sampler, replace)
-    out_df <- as.data.frame(gen, stringsAsFactors = FALSE)
+    out_df <- as.data.frame(gen, stringsAsFactors = FALSE, check.names = FALSE)
   }
 
   out <- .dumbr_restore_class(out_df, in_class, is_matrix)

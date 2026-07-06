@@ -76,32 +76,29 @@
 
 #' Draw `n` synthetic values for one column.
 #'
-#' Numeric-like columns are resampled from the empirical distribution; with
-#' `jitter = TRUE` a smoothed bootstrap adds Gaussian noise scaled to the data,
-#' so exact original values are unlikely to survive. Categorical columns are
-#' resampled preserving observed frequencies. Column class is preserved.
+#' Values are resampled from the column's empirical distribution (with
+#' replacement), which preserves both the observed frequencies and the rate of
+#' missing values, and keeps the column's class. For numeric / date columns,
+#' `jitter = TRUE` adds a smoothed-bootstrap Gaussian noise scaled to the data
+#' so exact original values are unlikely to survive.
 #' @noRd
 .dumbr_synthesize <- function(v, n, jitter, sampler) {
-  keep <- v[!is.na(v)]
-  if (length(keep) == 0L) return(v[rep(NA_integer_, n)])
+  if (length(v) == 0L) return(v[integer(0)])
 
-  if (.dumbr_is_numericish(v)) {
-    num <- as.numeric(keep)
-    idx <- sampler(length(num), n, replace = TRUE)
-    out <- num[idx]
-    if (jitter && length(unique(num)) > 1L) {
-      bw <- stats::bw.nrd0(num)
-      out <- out + stats::rnorm(n, mean = 0, sd = bw)
-      out <- pmin(pmax(out, min(num)), max(num))  # keep within observed range
+  idx <- sampler(length(v), n, replace = TRUE)
+  out <- v[idx]  # preserves class, observed frequencies and NA rate
+
+  if (jitter && .dumbr_is_numericish(v)) {
+    obs <- as.numeric(v[!is.na(v)])
+    if (length(unique(obs)) > 1L) {
+      num <- as.numeric(out) + stats::rnorm(n, mean = 0, sd = stats::bw.nrd0(obs))
+      num <- pmin(pmax(num, min(obs)), max(obs))  # keep within observed range
+      out <- if (is.integer(v)) as.integer(round(num))
+             else if (inherits(v, "Date")) structure(round(num), class = "Date")
+             else if (inherits(v, "POSIXct"))
+               structure(num, class = class(v), tzone = attr(v, "tzone"))
+             else num
     }
-    if (is.integer(v)) out <- as.integer(round(out))
-    if (inherits(v, "Date")) out <- structure(round(out), class = "Date")
-    if (inherits(v, "POSIXct"))
-      out <- structure(out, class = class(v), tzone = attr(v, "tzone"))
-    return(out)
   }
-
-  # categorical / logical / character: frequency-preserving resample
-  idx <- sampler(length(keep), n, replace = TRUE)
-  keep[idx]
+  out
 }

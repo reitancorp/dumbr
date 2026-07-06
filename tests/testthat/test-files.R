@@ -43,6 +43,17 @@ test_that("dumbr_file errors on a missing file", {
   expect_error(dumbr_file("nope.csv"), "not found")
 })
 
+test_that("dumbr_file preserves column names with spaces", {
+  dir <- withr::local_tempdir()
+  src <- file.path(dir, "data.csv")
+  d <- data.frame(a = 1:3, b = 4:6)
+  names(d) <- c("my col", "b")
+  write.csv(d, src, row.names = FALSE)
+
+  out <- dumbr_file(src, seed = 1, mark = FALSE, quiet = TRUE)
+  expect_true("my col" %in% names(read.csv(out, check.names = FALSE)))
+})
+
 test_that("dumbr_file round-trips parquet when a backend is available", {
   skip_if_not(.dumbr_parquet_pkg() != "", "no parquet backend installed")
   dir <- withr::local_tempdir()

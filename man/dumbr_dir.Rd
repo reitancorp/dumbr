@@ -2,7 +2,7 @@
 % Please edit documentation in R/dumbr_dir.R
 \name{dumbr_dir}
 \alias{dumbr_dir}
-\title{Create dummy copies of every data file in a directory}
+\title{Create dumb copies of every data file in a directory}
 \usage{
 dumbr_dir(
   input_dir,
@@ -17,8 +17,8 @@ dumbr_dir(
 \arguments{
 \item{input_dir}{Directory to read data files from.}
 
-\item{output_dir}{Directory to write dummy files to. Defaults to
-\code{paste0(input_dir, "_dummy")}. Created if it does not exist.}
+\item{output_dir}{Directory to write dumb files to. Defaults to
+\code{paste0(input_dir, "_dumb")}. Created if it does not exist.}
 
 \item{pattern}{Regular expression of file names to include. Defaults to the
 supported data extensions (csv, tsv, tab, txt, rds, xlsx, xls, sav, dta).}
@@ -43,13 +43,15 @@ multi-file projects where you want a full anonymised copy of a data folder to
 develop against.
 }
 \details{
-By default the dummy files are written to \code{output_dir} (a sibling folder
-named \code{"<input_dir>_dummy"} if not given), keeping the original file names so
-code that reads them keeps working after you switch the path.
+By default the dumb files are written to \code{output_dir} (a sibling folder
+named \code{"<input_dir>_dumb"} if not given), keeping the original file names so
+code that reads them keeps working after you switch the path. Each file is
+also stamped with a \code{dumb} marker column (via \code{\link[=dumbr]{dumbr()}}), so the fakes stay
+identifiable even if a single file is copied out of the folder.
 }
 \examples{
 \dontrun{
-# Dummy the whole data folder into data_dummy/, dropping an id column
+# Dumb the whole data folder into data_dumb/, dropping an id column
 dumbr_dir("data", seed = 1, sens_cols = "patient_id")
 }
 

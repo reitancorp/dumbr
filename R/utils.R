@@ -45,6 +45,29 @@
   }
 }
 
+#' Stamp the output as dumb data so it can't be mistaken for the real thing.
+#'
+#' For data frames / tibbles this prepends a marker column (default `dumb`,
+#' all `TRUE`); for matrices, which cannot hold a mixed-type column, it attaches
+#' a `dumb` attribute instead.
+#' @noRd
+.dumbr_mark <- function(x, mark, is_matrix) {
+  if (isFALSE(mark) || is.null(mark)) return(x)
+  col <- if (isTRUE(mark)) "dumb" else as.character(mark)[1]
+
+  if (is_matrix) {
+    attr(x, "dumb") <- TRUE
+    return(x)
+  }
+  if (col %in% names(x)) {
+    stop("marker column '", col, "' already exists in the data; pass a ",
+         "different name via `mark=` or turn it off with `mark = FALSE`.",
+         call. = FALSE)
+  }
+  x[[col]] <- rep(TRUE, nrow(x))
+  x[, c(col, setdiff(names(x), col)), drop = FALSE]
+}
+
 #' Is a column numeric-like (safe to jitter as a number)?
 #' @noRd
 .dumbr_is_numericish <- function(v) {

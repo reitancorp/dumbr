@@ -2,7 +2,7 @@
 % Please edit documentation in R/dumbr_file.R
 \name{dumbr_file}
 \alias{dumbr_file}
-\title{Create a dummy copy of a data file on disk}
+\title{Create a dumb copy of a data file on disk}
 \usage{
 dumbr_file(
   path,
@@ -17,8 +17,8 @@ dumbr_file(
 \arguments{
 \item{path}{Path to the input data file.}
 
-\item{output}{Path to write the dummy file to. Defaults to the input
-directory with \code{"_dummy"} inserted before the extension. If the input
+\item{output}{Path to write the dumb file to. Defaults to the input
+directory with \code{"_dumb"} inserted before the extension. If the input
 format cannot be written (e.g. \code{xls}), the default output is a \code{csv}.}
 
 \item{...}{Passed on to \code{\link[=dumbr]{dumbr()}} (e.g. \code{n}, \code{method}, \code{seed}, \code{sens_cols}).}
@@ -39,6 +39,10 @@ and writes the result back out. Handy when your data lives in a file rather
 than an in-memory object, and the building block used by \code{\link[=dumbr_dir]{dumbr_dir()}}.
 }
 \details{
+The output is stamped as dumb data via \code{\link[=dumbr]{dumbr()}}'s \code{mark} argument (a \code{dumb}
+column by default), and the output file name carries a \verb{_dumb} suffix, so
+fake files are hard to mistake for real ones.
+
 Supported formats are detected from the file extension:
 \code{csv}, \code{tsv}/\code{tab}, \code{txt} (base R); \code{rds} (base R); \code{xlsx}/\code{xls}
 (requires \pkg{readxl} to read, \pkg{writexl} to write); \code{sav}, \code{dta}
@@ -47,7 +51,7 @@ Supported formats are detected from the file extension:
 \examples{
 \dontrun{
 dumbr_file("data/patients.csv", seed = 1, sens_cols = "ssn")
-dumbr_file("data/survey.xlsx", output = "data/survey_dummy.csv", n = 500)
+dumbr_file("data/survey.xlsx", output = "data/survey_dumb.csv", n = 500)
 }
 
 }

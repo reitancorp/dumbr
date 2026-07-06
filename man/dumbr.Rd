@@ -2,7 +2,7 @@
 % Please edit documentation in R/dumbr.R
 \name{dumbr}
 \alias{dumbr}
-\title{Create a dummy data set from your own data}
+\title{Create a dumb data set from your own data}
 \usage{
 dumbr(
   x,
@@ -14,7 +14,8 @@ dumbr(
   replace = NULL,
   jitter = FALSE,
   seed = NULL,
-  secure = FALSE
+  secure = FALSE,
+  mark = TRUE
 )
 }
 \arguments{
@@ -53,20 +54,28 @@ appear. Defaults to \code{FALSE}.}
 \item{secure}{If \code{TRUE}, seed base R's generator using true randomness from
 the \pkg{random} package (random.org). Falls back to base R with a message
 if the package is unavailable or offline. Defaults to \code{FALSE}.}
+
+\item{mark}{Stamp the result so it cannot be confused with real data.
+\code{TRUE} (default) prepends a marker column named \code{dumb} (all \code{TRUE});
+a string uses that column name instead; \code{FALSE} adds no marker. Matrix
+inputs receive a \code{dumb} attribute rather than a column.}
 }
 \value{
 An anonymised object of the same class as \code{x} (\code{data.frame}, tibble
-or \code{matrix}).
+or \code{matrix}), marked as dumb data unless \code{mark = FALSE}.
 }
 \description{
-\code{dumbr()} builds an anonymised copy of a data set. By default it shuffles
-every column independently, which preserves each column's distribution (so a
-summary / baseline table stays meaningful) while breaking the relationships
-between columns (so a regression on the dummy data is not meaningful). You can
-selectively keep relationships with \code{keep_together} and \code{by}, or generate
-brand new values with \code{method = "synthetic"}.
+\code{dumbr()} builds an anonymised ("dumb") copy of a data set. By default it
+shuffles every column independently, which preserves each column's
+distribution (so a summary / baseline table stays meaningful) while breaking
+the relationships between columns (so a regression on the dumb data is not
+meaningful). You can selectively keep relationships with \code{keep_together} and
+\code{by}, or generate brand new values with \code{method = "synthetic"}.
 }
 \details{
+To guard against confusing dumb data with the real thing, the result is
+stamped with a marker (see \code{mark}) by default.
+
 The classic caveat of shuffling is that it re-uses the \emph{original} values, so
 identifiers such as names or social security numbers still appear in the
 output. Drop those columns with \code{sens_cols}, or use

@@ -1,16 +1,18 @@
-#' Create dummy copies of every data file in a directory
+#' Create dumb copies of every data file in a directory
 #'
 #' Applies [dumbr_file()] to each matching data file in a directory. Useful for
 #' multi-file projects where you want a full anonymised copy of a data folder to
 #' develop against.
 #'
-#' By default the dummy files are written to `output_dir` (a sibling folder
-#' named `"<input_dir>_dummy"` if not given), keeping the original file names so
-#' code that reads them keeps working after you switch the path.
+#' By default the dumb files are written to `output_dir` (a sibling folder
+#' named `"<input_dir>_dumb"` if not given), keeping the original file names so
+#' code that reads them keeps working after you switch the path. Each file is
+#' also stamped with a `dumb` marker column (via [dumbr()]), so the fakes stay
+#' identifiable even if a single file is copied out of the folder.
 #'
 #' @param input_dir Directory to read data files from.
-#' @param output_dir Directory to write dummy files to. Defaults to
-#'   `paste0(input_dir, "_dummy")`. Created if it does not exist.
+#' @param output_dir Directory to write dumb files to. Defaults to
+#'   `paste0(input_dir, "_dumb")`. Created if it does not exist.
 #' @param pattern Regular expression of file names to include. Defaults to the
 #'   supported data extensions (csv, tsv, tab, txt, rds, xlsx, xls, sav, dta).
 #' @param recursive Recurse into sub-directories (mirroring the tree in
@@ -25,7 +27,7 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Dummy the whole data folder into data_dummy/, dropping an id column
+#' # Dumb the whole data folder into data_dumb/, dropping an id column
 #' dumbr_dir("data", seed = 1, sens_cols = "patient_id")
 #' }
 #'
@@ -34,12 +36,12 @@ dumbr_dir <- function(input_dir, output_dir = NULL,
                       pattern = "\\.(csv|tsv|tab|txt|rds|xlsx|xls|sav|dta)$",
                       recursive = FALSE, ..., overwrite = FALSE, quiet = FALSE) {
   if (!dir.exists(input_dir)) stop("Directory not found: ", input_dir, call. = FALSE)
-  output_dir <- output_dir %||% paste0(sub("/+$", "", input_dir), "_dummy")
+  output_dir <- output_dir %||% paste0(sub("/+$", "", input_dir), "_dumb")
 
   files <- list.files(input_dir, pattern = pattern, recursive = recursive,
                       full.names = FALSE, ignore.case = TRUE)
-  # never treat previously generated dummies as fresh input
-  files <- files[!grepl("_dummy\\.", files)]
+  # never treat previously generated dumb files as fresh input
+  files <- files[!grepl("_dumb\\.", files)]
 
   if (length(files) == 0L) {
     warning("No matching data files found in ", input_dir, ".", call. = FALSE)

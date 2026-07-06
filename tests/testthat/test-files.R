@@ -10,11 +10,14 @@ test_that("dumbr_file round-trips a csv and drops sens_cols", {
 
   out <- dumbr_file(src, seed = 1, sens_cols = "id", quiet = TRUE)
   expect_true(file.exists(out))
-  expect_equal(basename(out), "data_dummy.csv")
+  expect_equal(basename(out), "data_dumb.csv")
 
   res <- read.csv(out)
   expect_equal(nrow(res), 20)
   expect_false("id" %in% names(res))
+  # the dumb marker survives the trip through csv
+  expect_true("dumb" %in% names(res))
+  expect_true(all(res$dumb))
 })
 
 test_that("dumbr_file honours n and writes rds", {
@@ -54,10 +57,10 @@ test_that("dumbr_dir processes every file and returns a summary", {
   expect_true(all(file.exists(res$output)))
 })
 
-test_that("dumbr_dir ignores previously generated dummy files", {
+test_that("dumbr_dir ignores previously generated dumb files", {
   dir <- withr::local_tempdir()
   write.csv(make_df(10), file.path(dir, "a.csv"), row.names = FALSE)
-  write.csv(make_df(10), file.path(dir, "a_dummy.csv"), row.names = FALSE)
+  write.csv(make_df(10), file.path(dir, "a_dumb.csv"), row.names = FALSE)
 
   res <- dumbr_dir(dir, output_dir = file.path(dir, "out"), seed = 1, quiet = TRUE)
   expect_equal(nrow(res), 1)

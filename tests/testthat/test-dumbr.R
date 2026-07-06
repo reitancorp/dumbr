@@ -9,7 +9,7 @@ make_df <- function(nr = 50) {
 
 test_that("output has the right shape and columns", {
   df <- make_df(20)
-  out <- dumbr(df, seed = 1)
+  out <- dumbr(df, seed = 1, mark = FALSE)
   expect_s3_class(out, "data.frame")
   expect_equal(dim(out), dim(df))
   expect_equal(names(out), names(df))
@@ -62,7 +62,7 @@ test_that("by shuffles within groups and keeps group sizes", {
 
 test_that("sens_cols drops columns", {
   df <- make_df(10)
-  out <- dumbr(df, sens_cols = "id", seed = 1)
+  out <- dumbr(df, sens_cols = "id", seed = 1, mark = FALSE)
   expect_false("id" %in% names(out))
   expect_equal(names(out), c("group", "score"))
 })
@@ -110,6 +110,37 @@ test_that("input class round-trips (matrix and tibble)", {
   skip_if_not_installed("tibble")
   tb <- tibble::as_tibble(make_df(10))
   expect_s3_class(dumbr(tb, seed = 1), "tbl_df")
+})
+
+test_that("results are marked as dumb data by default", {
+  df <- make_df(10)
+  out <- dumbr(df, seed = 1)
+  expect_equal(names(out)[1], "dumb")   # marker is the first column
+  expect_true(all(out$dumb))
+  expect_type(out$dumb, "logical")
+  expect_equal(ncol(out), ncol(df) + 1L)
+})
+
+test_that("mark = FALSE adds no marker and mark accepts a custom name", {
+  df <- make_df(10)
+  expect_false("dumb" %in% names(dumbr(df, seed = 1, mark = FALSE)))
+  out <- dumbr(df, seed = 1, mark = "is_fake")
+  expect_equal(names(out)[1], "is_fake")
+  expect_true(all(out$is_fake))
+})
+
+test_that("marker collision with an existing column errors", {
+  df <- make_df(10)
+  df$dumb <- "real"
+  expect_error(dumbr(df, seed = 1), "already exists")
+})
+
+test_that("matrices are marked with an attribute, not a column", {
+  m <- matrix(1:12, ncol = 3, dimnames = list(NULL, c("a", "b", "c")))
+  out <- dumbr(m, seed = 1)
+  expect_true(is.matrix(out))
+  expect_equal(ncol(out), 3L)
+  expect_true(isTRUE(attr(out, "dumb")))
 })
 
 test_that("non-data input errors", {

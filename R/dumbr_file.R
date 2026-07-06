@@ -1,8 +1,12 @@
-#' Create a dummy copy of a data file on disk
+#' Create a dumb copy of a data file on disk
 #'
 #' A convenience wrapper around [dumbr()] that reads a data file, anonymises it
 #' and writes the result back out. Handy when your data lives in a file rather
 #' than an in-memory object, and the building block used by [dumbr_dir()].
+#'
+#' The output is stamped as dumb data via [dumbr()]'s `mark` argument (a `dumb`
+#' column by default), and the output file name carries a `_dumb` suffix, so
+#' fake files are hard to mistake for real ones.
 #'
 #' Supported formats are detected from the file extension:
 #' `csv`, `tsv`/`tab`, `txt` (base R); `rds` (base R); `xlsx`/`xls`
@@ -10,8 +14,8 @@
 #' (requires \pkg{haven}).
 #'
 #' @param path Path to the input data file.
-#' @param output Path to write the dummy file to. Defaults to the input
-#'   directory with `"_dummy"` inserted before the extension. If the input
+#' @param output Path to write the dumb file to. Defaults to the input
+#'   directory with `"_dumb"` inserted before the extension. If the input
 #'   format cannot be written (e.g. `xls`), the default output is a `csv`.
 #' @param ... Passed on to [dumbr()] (e.g. `n`, `method`, `seed`, `sens_cols`).
 #' @param format,out_format Override the auto-detected input / output format
@@ -24,7 +28,7 @@
 #' @examples
 #' \dontrun{
 #' dumbr_file("data/patients.csv", seed = 1, sens_cols = "ssn")
-#' dumbr_file("data/survey.xlsx", output = "data/survey_dummy.csv", n = 500)
+#' dumbr_file("data/survey.xlsx", output = "data/survey_dumb.csv", n = 500)
 #' }
 #'
 #' @export
@@ -35,12 +39,12 @@ dumbr_file <- function(path, output = NULL, ..., format = NULL,
   in_fmt <- tolower(format %||% .dumbr_ext(path))
   data <- .dumbr_read(path, in_fmt)
 
-  dummy <- dumbr(data, ...)
+  dumb <- dumbr(data, ...)
 
   if (is.null(output)) {
     out_fmt <- tolower(out_format %||% (if (.dumbr_can_write(in_fmt)) in_fmt else "csv"))
     stem <- sub("\\.[^.]+$", "", path)
-    output <- paste0(stem, "_dummy.", out_fmt)
+    output <- paste0(stem, "_dumb.", out_fmt)
   } else {
     out_fmt <- tolower(out_format %||% .dumbr_ext(output))
   }
@@ -50,9 +54,9 @@ dumbr_file <- function(path, output = NULL, ..., format = NULL,
          " (set overwrite = TRUE to replace).", call. = FALSE)
   }
 
-  .dumbr_write(dummy, output, out_fmt)
+  .dumbr_write(dumb, output, out_fmt)
   if (!quiet) message("dumbr: ", path, " -> ", output,
-                      " (", nrow(dummy), " rows)")
+                      " (", nrow(dumb), " rows)")
   invisible(output)
 }
 

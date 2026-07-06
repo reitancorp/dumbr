@@ -1,15 +1,15 @@
 # dumbr
-### Create dummy data sets based on your own data.
+### Create dumb data sets based on your own data.
 
 Imagine one of the following:
 
 * You have a coding problem and want to ask for help, but you cannot share your data because it contains sensitive information.
-* You have sensitive data and want a dummy set to experiment with in a non-secure or not-allowed environment (for instance Posit/RStudio Cloud).
-* You have level 1000 scientific integrity and want to build your analyses on a dummy set before looking at the real results.
+* You have sensitive data and want a dumb set to experiment with in a non-secure or not-allowed environment (for instance Posit/RStudio Cloud).
+* You have level 1000 scientific integrity and want to build your analyses on a dumb set before looking at the real results.
 
-`dumbr()` helps with this. It takes your data set and returns a new one with dummy data, *keeping formatting, values and distributions*. Because the dummy values come from your original data, each column's distribution is the same. By default the relationships **between** columns are broken (each column is shuffled independently), so a baseline table stays meaningful but a regression will not — unless you ask to keep specific relationships.
+`dumbr()` helps with this. It takes your data set and returns a new "dumb" one, *keeping formatting, values and distributions*. Because the dumb values come from your original data, each column's distribution is the same. By default the relationships **between** columns are broken (each column is shuffled independently), so a baseline table stays meaningful but a regression will not — unless you ask to keep specific relationships.
 
-The point is that you can write and test your code against dummy data and simply switch to the real data when you are ready.
+The point is that you can write and test your code against dumb data and simply switch to the real data when you are ready.
 
 ### Installation
 
@@ -32,7 +32,7 @@ df <- data.frame(
 # Independent shuffle: distributions kept, relationships broken
 dumbr(df, seed = 1)
 
-# Make a bigger dummy set (values are sampled with replacement)
+# Make a bigger dumb set (values are sampled with replacement)
 dumbr(df, n = 100, seed = 1)
 
 # Keep the id <-> score relationship, break everything else
@@ -50,19 +50,34 @@ dumbr(df, method = "synthetic", jitter = TRUE, sens_cols = "id", seed = 1)
 
 #### Files and directories
 
-For multi-file projects you can dummy data straight from disk:
+For multi-file projects you can dumb data straight from disk:
 
 ```r
-# One file -> writes patients_dummy.csv next to it
+# One file -> writes patients_dumb.csv next to it
 dumbr_file("data/patients.csv", sens_cols = "ssn", seed = 1)
 
-# A whole folder -> writes to data_dummy/, keeping file names
+# A whole folder -> writes to data_dumb/, keeping file names
 dumbr_dir("data", sens_cols = "ssn", seed = 1)
 ```
 
 `dumbr_file()` detects the format from the extension (`csv`, `tsv`, `txt`, `rds`;
 `xlsx`/`xls` via **readxl**/**writexl**; `sav`/`dta` via **haven**). Both helpers
 pass extra arguments straight through to `dumbr()`.
+
+#### Telling dumb data apart from the real thing
+
+Mixing up fake and real data can be disastrous, so every result is **marked**:
+
+* An in-data marker column (`dumb = TRUE`, the first column) that survives export
+  to CSV and other flat files. Rename it with `mark = "is_fake"`, or switch it
+  off with `mark = FALSE`.
+* File outputs get a `_dumb` suffix, and directory outputs go to a `_dumb`
+  folder.
+
+```r
+dumbr(df, seed = 1)              # first column is `dumb = TRUE`
+dumbr(df, seed = 1, mark = FALSE)  # no marker column
+```
 
 ### Options at a glance
 
@@ -76,6 +91,7 @@ pass extra arguments straight through to `dumbr()`.
 | `jitter` | For `method = "synthetic"`: add distribution-scaled noise to numeric columns so exact original values are unlikely to appear. |
 | `seed` | Reproducible output. |
 | `secure` | Seed from true randomness (random.org) via the **random** package, with a base-R fallback. |
+| `mark` | Stamp the result as dumb data. `TRUE` (default) adds a `dumb` marker column; a string renames it; `FALSE` disables it. |
 
 ### Notes
 

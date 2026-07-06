@@ -1,11 +1,14 @@
-#' Create a dummy data set from your own data
+#' Create a dumb data set from your own data
 #'
-#' `dumbr()` builds an anonymised copy of a data set. By default it shuffles
-#' every column independently, which preserves each column's distribution (so a
-#' summary / baseline table stays meaningful) while breaking the relationships
-#' between columns (so a regression on the dummy data is not meaningful). You can
-#' selectively keep relationships with `keep_together` and `by`, or generate
-#' brand new values with `method = "synthetic"`.
+#' `dumbr()` builds an anonymised ("dumb") copy of a data set. By default it
+#' shuffles every column independently, which preserves each column's
+#' distribution (so a summary / baseline table stays meaningful) while breaking
+#' the relationships between columns (so a regression on the dumb data is not
+#' meaningful). You can selectively keep relationships with `keep_together` and
+#' `by`, or generate brand new values with `method = "synthetic"`.
+#'
+#' To guard against confusing dumb data with the real thing, the result is
+#' stamped with a marker (see `mark`) by default.
 #'
 #' The classic caveat of shuffling is that it re-uses the *original* values, so
 #' identifiers such as names or social security numbers still appear in the
@@ -39,9 +42,13 @@
 #' @param secure If `TRUE`, seed base R's generator using true randomness from
 #'   the \pkg{random} package (random.org). Falls back to base R with a message
 #'   if the package is unavailable or offline. Defaults to `FALSE`.
+#' @param mark Stamp the result so it cannot be confused with real data.
+#'   `TRUE` (default) prepends a marker column named `dumb` (all `TRUE`);
+#'   a string uses that column name instead; `FALSE` adds no marker. Matrix
+#'   inputs receive a `dumb` attribute rather than a column.
 #'
 #' @return An anonymised object of the same class as `x` (`data.frame`, tibble
-#'   or `matrix`).
+#'   or `matrix`), marked as dumb data unless `mark = FALSE`.
 #'
 #' @examples
 #' df <- data.frame(
@@ -72,7 +79,8 @@ dumbr <- function(x,
                   replace = NULL,
                   jitter = FALSE,
                   seed = NULL,
-                  secure = FALSE) {
+                  secure = FALSE,
+                  mark = TRUE) {
 
   method <- match.arg(method)
 
@@ -158,7 +166,8 @@ dumbr <- function(x,
     out_df <- as.data.frame(gen, stringsAsFactors = FALSE)
   }
 
-  .dumbr_restore_class(out_df, in_class, is_matrix)
+  out <- .dumbr_restore_class(out_df, in_class, is_matrix)
+  .dumbr_mark(out, mark, is_matrix)
 }
 
 #' Generate the shuffled / synthetic columns for one block of rows.

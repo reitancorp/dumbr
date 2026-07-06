@@ -61,7 +61,8 @@ dumbr_dir("data", sens_cols = "ssn", seed = 1)
 ```
 
 `dumbr_file()` detects the format from the extension (`csv`, `tsv`, `txt`, `rds`;
-`xlsx`/`xls` via **readxl**/**writexl**; `sav`/`dta` via **haven**). Both helpers
+`xlsx`/`xls` via **readxl**/**writexl**; `sav`/`dta` via **haven**;
+`parquet`/`pq` via **nanoparquet**, or **arrow** if you have it). Both helpers
 pass extra arguments straight through to `dumbr()`.
 
 #### Telling dumb data apart from the real thing

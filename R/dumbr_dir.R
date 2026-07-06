@@ -14,7 +14,8 @@
 #' @param output_dir Directory to write dumb files to. Defaults to
 #'   `paste0(input_dir, "_dumb")`. Created if it does not exist.
 #' @param pattern Regular expression of file names to include. Defaults to the
-#'   supported data extensions (csv, tsv, tab, txt, rds, xlsx, xls, sav, dta).
+#'   supported data extensions (csv, tsv, tab, txt, rds, xlsx, xls, sav, dta,
+#'   parquet, pq).
 #' @param recursive Recurse into sub-directories (mirroring the tree in
 #'   `output_dir`). Defaults to `FALSE`.
 #' @param ... Passed on to [dumbr_file()] / [dumbr()] (e.g. `n`, `seed`,
@@ -33,7 +34,7 @@
 #'
 #' @export
 dumbr_dir <- function(input_dir, output_dir = NULL,
-                      pattern = "\\.(csv|tsv|tab|txt|rds|xlsx|xls|sav|dta)$",
+                      pattern = "\\.(csv|tsv|tab|txt|rds|xlsx|xls|sav|dta|parquet|pq)$",
                       recursive = FALSE, ..., overwrite = FALSE, quiet = FALSE) {
   if (!dir.exists(input_dir)) stop("Directory not found: ", input_dir, call. = FALSE)
   output_dir <- output_dir %||% paste0(sub("/+$", "", input_dir), "_dumb")

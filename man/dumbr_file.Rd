@@ -46,7 +46,8 @@ fake files are hard to mistake for real ones.
 Supported formats are detected from the file extension:
 \code{csv}, \code{tsv}/\code{tab}, \code{txt} (base R); \code{rds} (base R); \code{xlsx}/\code{xls}
 (requires \pkg{readxl} to read, \pkg{writexl} to write); \code{sav}, \code{dta}
-(requires \pkg{haven}).
+(requires \pkg{haven}); \code{parquet}/\code{pq} (requires \pkg{nanoparquet}, or
+\pkg{arrow} if installed).
 }
 \examples{
 \dontrun{

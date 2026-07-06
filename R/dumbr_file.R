@@ -11,7 +11,8 @@
 #' Supported formats are detected from the file extension:
 #' `csv`, `tsv`/`tab`, `txt` (base R); `rds` (base R); `xlsx`/`xls`
 #' (requires \pkg{readxl} to read, \pkg{writexl} to write); `sav`, `dta`
-#' (requires \pkg{haven}).
+#' (requires \pkg{haven}); `parquet`/`pq` (requires \pkg{nanoparquet}, or
+#' \pkg{arrow} if installed).
 #'
 #' @param path Path to the input data file.
 #' @param output Path to write the dumb file to. Defaults to the input
@@ -70,7 +71,16 @@ dumbr_file <- function(path, output = NULL, ..., format = NULL,
 #' @noRd
 .dumbr_can_write <- function(fmt) {
   fmt %in% c("csv", "tsv", "tab", "txt", "rds", "sav", "dta") ||
-    (fmt %in% c("xlsx") && requireNamespace("writexl", quietly = TRUE))
+    (fmt == "xlsx" && requireNamespace("writexl", quietly = TRUE)) ||
+    (fmt %in% c("parquet", "pq") && .dumbr_parquet_pkg() != "")
+}
+
+#' Which installed package can handle parquet? Prefer the light nanoparquet.
+#' @noRd
+.dumbr_parquet_pkg <- function() {
+  if (requireNamespace("nanoparquet", quietly = TRUE)) return("nanoparquet")
+  if (requireNamespace("arrow", quietly = TRUE)) return("arrow")
+  ""
 }
 
 #' @noRd
@@ -88,8 +98,19 @@ dumbr_file <- function(path, output = NULL, ..., format = NULL,
     xls        = { need("readxl"); as.data.frame(readxl::read_excel(path)) },
     sav        = { need("haven");  as.data.frame(haven::read_sav(path)) },
     dta        = { need("haven");  as.data.frame(haven::read_dta(path)) },
+    parquet    = ,
+    pq         = .dumbr_read_parquet(path),
     stop("Unsupported input format: .", fmt, call. = FALSE)
   )
+}
+
+#' @noRd
+.dumbr_read_parquet <- function(path) {
+  pkg <- .dumbr_parquet_pkg()
+  if (pkg == "nanoparquet") return(as.data.frame(nanoparquet::read_parquet(path)))
+  if (pkg == "arrow")       return(as.data.frame(arrow::read_parquet(path)))
+  stop("Reading .parquet files needs the 'nanoparquet' (or 'arrow') package ",
+       "(install.packages('nanoparquet')).", call. = FALSE)
 }
 
 #' @noRd
@@ -108,7 +129,18 @@ dumbr_file <- function(path, output = NULL, ..., format = NULL,
     xlsx       = { need("writexl"); writexl::write_xlsx(data, path) },
     sav        = { need("haven");   haven::write_sav(data, path) },
     dta        = { need("haven");   haven::write_dta(data, path) },
+    parquet    = ,
+    pq         = .dumbr_write_parquet(data, path),
     stop("Unsupported output format: .", fmt,
          " (write to csv/tsv/rds instead).", call. = FALSE)
   )
+}
+
+#' @noRd
+.dumbr_write_parquet <- function(data, path) {
+  pkg <- .dumbr_parquet_pkg()
+  if (pkg == "nanoparquet") return(nanoparquet::write_parquet(data, path))
+  if (pkg == "arrow")       return(arrow::write_parquet(data, path))
+  stop("Writing .parquet files needs the 'nanoparquet' (or 'arrow') package ",
+       "(install.packages('nanoparquet')).", call. = FALSE)
 }

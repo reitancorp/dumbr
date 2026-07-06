@@ -43,6 +43,20 @@ test_that("dumbr_file errors on a missing file", {
   expect_error(dumbr_file("nope.csv"), "not found")
 })
 
+test_that("dumbr_file round-trips parquet when a backend is available", {
+  skip_if_not(.dumbr_parquet_pkg() != "", "no parquet backend installed")
+  dir <- withr::local_tempdir()
+  src <- file.path(dir, "data.parquet")
+  .dumbr_write_parquet(make_df(15), src)
+
+  out <- dumbr_file(src, seed = 1, sens_cols = "id", quiet = TRUE)
+  expect_equal(basename(out), "data_dumb.parquet")
+  res <- .dumbr_read_parquet(out)
+  expect_equal(nrow(res), 15)
+  expect_false("id" %in% names(res))
+  expect_true(all(res$dumb))
+})
+
 test_that("dumbr_dir processes every file and returns a summary", {
   dir <- withr::local_tempdir()
   write.csv(make_df(10), file.path(dir, "a.csv"), row.names = FALSE)

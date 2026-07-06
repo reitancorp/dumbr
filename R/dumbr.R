@@ -1,60 +1,191 @@
-#' dumbr function
+#' Create a dummy data set from your own data
 #'
-#' Shuffles your data set and makes it anonymous. Values are shuffled infepencently by columns.
+#' `dumbr()` builds an anonymised copy of a data set. By default it shuffles
+#' every column independently, which preserves each column's distribution (so a
+#' summary / baseline table stays meaningful) while breaking the relationships
+#' between columns (so a regression on the dummy data is not meaningful). You can
+#' selectively keep relationships with `keep_together` and `by`, or generate
+#' brand new values with `method = "synthetic"`.
 #'
-#' ote that the function uses the values in your data. If it contains ID variables such as
-#' social security numbers its values will still appear in the output.
-#' If you use a n that is higher than the number of rows in your original data,
-#' duplicates may appear which may be relevant for ID variables.
+#' The classic caveat of shuffling is that it re-uses the *original* values, so
+#' identifiers such as names or social security numbers still appear in the
+#' output. Drop those columns with `sens_cols`, or use
+#' `method = "synthetic", jitter = TRUE` for numeric columns to avoid exact
+#' original values.
 #'
-#' @param x a data set of class data.frame, tibble or matrix
-#' @param n the number of rows in the returned object
-#' @param slow randomization method. If TRUE, the function uses a randomizing function from the random package, which takes a little more computing time. If FALSE, the function uses R´s built in random number generator, which teoretically is less safe. Defaults to TRUE.
-#' @param sens_cols convenience function that drops columns containing sensitive values (e.g. personal identifiers, account numbers etc.). You can just as well pipe the output into select() for the same result. Input should be a character vector with relevant column names.
+#' @param x A data set: a `data.frame`, tibble or `matrix`.
+#' @param n Number of rows in the result. Defaults to `nrow(x)`. If `n` is
+#'   greater than the number of rows, values are sampled with replacement (see
+#'   `replace`). Ignored when `by` is supplied (group sizes are preserved).
+#' @param method Either `"shuffle"` (default) to reorder existing values, or
+#'   `"synthetic"` to draw new values from each column's distribution.
+#' @param by Optional character vector of column names. When supplied, shuffling
+#'   / synthesis happens *within* each group defined by these columns, and the
+#'   `by` columns themselves are left intact. This preserves group-level
+#'   structure (e.g. distributions per treatment arm) while still breaking
+#'   individual row links.
+#' @param keep_together Optional character vector of column names that should be
+#'   shuffled together as a block, so the relationships *among them* survive.
+#'   Applies to `method = "shuffle"` only.
+#' @param sens_cols Optional character vector of column names to drop before
+#'   processing (e.g. personal identifiers). Equivalent to selecting them out
+#'   yourself first.
+#' @param replace Sampling with replacement when reordering. `NULL` (default)
+#'   chooses automatically: `TRUE` when `n > nrow(x)`, otherwise `FALSE`.
+#' @param jitter For `method = "synthetic"` only: add distribution-scaled noise
+#'   to numeric (and date) columns so exact original values are unlikely to
+#'   appear. Defaults to `FALSE`.
+#' @param seed Optional integer seed for reproducible output.
+#' @param secure If `TRUE`, seed base R's generator using true randomness from
+#'   the \pkg{random} package (random.org). Falls back to base R with a message
+#'   if the package is unavailable or offline. Defaults to `FALSE`.
 #'
-#' @return An object of the same class as x.
+#' @return An anonymised object of the same class as `x` (`data.frame`, tibble
+#'   or `matrix`).
 #'
 #' @examples
-#' dumbr(starwars, n = 10, slow = TRUE, sens_cols = c("name", "height"))
+#' df <- data.frame(
+#'   id    = 1:6,
+#'   group = rep(c("a", "b"), each = 3),
+#'   score = c(10, 12, 9, 20, 22, 19)
+#' )
+#'
+#' # Independent shuffle (distributions kept, relationships broken)
+#' dumbr(df, seed = 1)
+#'
+#' # Keep the id/score relationship, break everything else
+#' dumbr(df, keep_together = c("id", "score"), seed = 1)
+#'
+#' # Shuffle within each group, keeping group structure
+#' dumbr(df, by = "group", seed = 1)
+#'
+#' # Generate new numeric values instead of reusing originals
+#' dumbr(df, method = "synthetic", jitter = TRUE, sens_cols = "id", seed = 1)
 #'
 #' @export
-### dumbr function
+dumbr <- function(x,
+                  n = nrow(x),
+                  method = c("shuffle", "synthetic"),
+                  by = NULL,
+                  keep_together = NULL,
+                  sens_cols = NULL,
+                  replace = NULL,
+                  jitter = FALSE,
+                  seed = NULL,
+                  secure = FALSE) {
 
-dumbr <- function(x, n = nrow(x), slow = TRUE, sens_cols = NULL){
-if("data.frame" %in% class(x) | "matrix" %in% class(x)){
-  # require packages
-  require(magrittr)
-  require(dplyr)
+  method <- match.arg(method)
 
-  # drop sens cols
-  if(is.vector(sens_cols)){
-    x <- x %>%
-      select(-sens_cols)
+  is_matrix <- is.matrix(x)
+  if (!is.data.frame(x) && !is_matrix) {
+    stop("`x` must be a data.frame, tibble or matrix, not ",
+         class(x)[1], ".", call. = FALSE)
+  }
+  in_class <- class(x)
+
+  d <- as.data.frame(x, stringsAsFactors = FALSE, optional = TRUE)
+
+  # --- drop sensitive columns ------------------------------------------------
+  if (!is.null(sens_cols)) {
+    missing_cols <- setdiff(sens_cols, names(d))
+    if (length(missing_cols)) {
+      stop("`sens_cols` column(s) not found: ",
+           paste(missing_cols, collapse = ", "), call. = FALSE)
+    }
+    d <- d[, setdiff(names(d), sens_cols), drop = FALSE]
   }
 
-  # Get random number to base shuffling on
-  if(slow == TRUE) { # Really randomized shuffling
-    # depends on random pkg
-    require(random)
-    randomnums <- randomSequence(min = 1, max = dim(x)[1] * dim(x)[2]) %>%
-      matrix(ncol = dim(x)[2]) %>%
-      apply(2, rank)
+  if (ncol(d) == 0L) stop("No columns left to process.", call. = FALSE)
+
+  # --- validate keep_together / by ------------------------------------------
+  if (!is.null(keep_together)) {
+    bad <- setdiff(keep_together, names(d))
+    if (length(bad)) {
+      stop("`keep_together` column(s) not found: ",
+           paste(bad, collapse = ", "), call. = FALSE)
+    }
+    if (method == "synthetic") {
+      warning("`keep_together` is ignored for method = \"synthetic\".",
+              call. = FALSE)
+      keep_together <- NULL
+    }
   }
-  else { # not so randomized shuffling
-    randomnums <- sample(1:(dim(x)[1] * dim(x)[2])) %>%
-      matrix(ncol = dim(x)[2]) %>%
-      apply(2, rank)
+  if (!is.null(by)) {
+    bad <- setdiff(by, names(d))
+    if (length(bad)) {
+      stop("`by` column(s) not found: ", paste(bad, collapse = ", "),
+           call. = FALSE)
+    }
+    keep_together <- setdiff(keep_together, by)
   }
 
-  # reorder data according to random number matrix
-  out_data <- tibble(do.call(cbind,lapply(1:ncol(x), function(y)  x[randomnums[y,],][,y]))) %>%
-    # sample n rows
-    slice_sample(., n = n)
+  n <- as.integer(round(n))
+  if (is.na(n) || n < 0L) stop("`n` must be a non-negative number.", call. = FALSE)
 
-  return(out_data)
+  N <- nrow(d)
+  if (is.null(replace)) replace <- n > N
+  if (n > N && !replace) {
+    stop("`n` (", n, ") is greater than the number of rows (", N,
+         "); set `replace = TRUE` to allow duplicates.", call. = FALSE)
+  }
+
+  sampler <- .dumbr_sampler(secure = secure, seed = seed)
+
+  # --- grouped path ----------------------------------------------------------
+  if (!is.null(by)) {
+    if (n != N) {
+      warning("`n` is ignored when `by` is supplied; group sizes are ",
+              "preserved.", call. = FALSE)
+    }
+    value_cols <- setdiff(names(d), by)
+    groups <- interaction(d[by], drop = TRUE, lex.order = TRUE)
+    split_rows <- split(seq_len(N), groups)
+
+    pieces <- lapply(split_rows, function(rows) {
+      sub <- d[rows, , drop = FALSE]
+      gen <- .dumbr_generate(sub[value_cols], length(rows), method,
+                             keep_together, jitter, sampler, replace = FALSE)
+      cbind(sub[, by, drop = FALSE],
+            as.data.frame(gen, stringsAsFactors = FALSE))
+    })
+    out_df <- do.call(rbind, pieces)
+    out_df <- out_df[, names(d), drop = FALSE]
+    rownames(out_df) <- NULL
+
+  } else {
+    # --- ungrouped path ------------------------------------------------------
+    gen <- .dumbr_generate(d, n, method, keep_together, jitter, sampler, replace)
+    out_df <- as.data.frame(gen, stringsAsFactors = FALSE)
+  }
+
+  .dumbr_restore_class(out_df, in_class, is_matrix)
 }
-  else{
-    stop("x is not of class matrix or data.frame")
+
+#' Generate the shuffled / synthetic columns for one block of rows.
+#' @noRd
+.dumbr_generate <- function(d, n, method, keep_together, jitter, sampler, replace) {
+  N <- nrow(d)
+  cols <- names(d)
+  out <- stats::setNames(vector("list", length(cols)), cols)
+
+  if (method == "synthetic") {
+    for (nm in cols) out[[nm]] <- .dumbr_synthesize(d[[nm]], n, jitter, sampler)
+  } else {
+    shared_idx <- if (length(keep_together)) sampler(N, n, replace) else NULL
+    for (nm in cols) {
+      idx <- if (nm %in% keep_together) shared_idx else sampler(N, n, replace)
+      out[[nm]] <- d[[nm]][idx]
+    }
   }
+  out
 }
 
+#' Coerce the internal data.frame back to the class of the input.
+#' @noRd
+.dumbr_restore_class <- function(out_df, in_class, is_matrix) {
+  if (is_matrix) return(as.matrix(out_df))
+  if ("tbl_df" %in% in_class && requireNamespace("tibble", quietly = TRUE)) {
+    return(tibble::as_tibble(out_df))
+  }
+  out_df
+}

@@ -2,32 +2,94 @@
 % Please edit documentation in R/dumbr.R
 \name{dumbr}
 \alias{dumbr}
-\title{dumbr function}
+\title{Create a dummy data set from your own data}
 \usage{
-dumbr(x, n = nrow(x), slow = TRUE, sens_cols = NULL)
+dumbr(
+  x,
+  n = nrow(x),
+  method = c("shuffle", "synthetic"),
+  by = NULL,
+  keep_together = NULL,
+  sens_cols = NULL,
+  replace = NULL,
+  jitter = FALSE,
+  seed = NULL,
+  secure = FALSE
+)
 }
 \arguments{
-\item{x}{a data set of class data.frame, tibble or matrix}
+\item{x}{A data set: a \code{data.frame}, tibble or \code{matrix}.}
 
-\item{n}{the number of rows in the returned object}
+\item{n}{Number of rows in the result. Defaults to \code{nrow(x)}. If \code{n} is
+greater than the number of rows, values are sampled with replacement (see
+\code{replace}). Ignored when \code{by} is supplied (group sizes are preserved).}
 
-\item{slow}{randomization method. If TRUE, the function uses a randomizing function from the random package, which takes a little more computing time. If FALSE, the function uses R´s built in random number generator, which teoretically is less safe. Defaults to TRUE.}
+\item{method}{Either \code{"shuffle"} (default) to reorder existing values, or
+\code{"synthetic"} to draw new values from each column's distribution.}
 
-\item{sens_cols}{convenience function that drops columns containing sensitive values (e.g. personal identifiers, account numbers etc.). You can just as well pipe the output into select() for the same result. Input should be a character vector with relevant column names.}
+\item{by}{Optional character vector of column names. When supplied, shuffling
+/ synthesis happens \emph{within} each group defined by these columns, and the
+\code{by} columns themselves are left intact. This preserves group-level
+structure (e.g. distributions per treatment arm) while still breaking
+individual row links.}
+
+\item{keep_together}{Optional character vector of column names that should be
+shuffled together as a block, so the relationships \emph{among them} survive.
+Applies to \code{method = "shuffle"} only.}
+
+\item{sens_cols}{Optional character vector of column names to drop before
+processing (e.g. personal identifiers). Equivalent to selecting them out
+yourself first.}
+
+\item{replace}{Sampling with replacement when reordering. \code{NULL} (default)
+chooses automatically: \code{TRUE} when \code{n > nrow(x)}, otherwise \code{FALSE}.}
+
+\item{jitter}{For \code{method = "synthetic"} only: add distribution-scaled noise
+to numeric (and date) columns so exact original values are unlikely to
+appear. Defaults to \code{FALSE}.}
+
+\item{seed}{Optional integer seed for reproducible output.}
+
+\item{secure}{If \code{TRUE}, seed base R's generator using true randomness from
+the \pkg{random} package (random.org). Falls back to base R with a message
+if the package is unavailable or offline. Defaults to \code{FALSE}.}
 }
 \value{
-An object of the same class as x.
+An anonymised object of the same class as \code{x} (\code{data.frame}, tibble
+or \code{matrix}).
 }
 \description{
-Shuffles your data set and makes it anonymous. Values are shuffled infepencently by columns.
+\code{dumbr()} builds an anonymised copy of a data set. By default it shuffles
+every column independently, which preserves each column's distribution (so a
+summary / baseline table stays meaningful) while breaking the relationships
+between columns (so a regression on the dummy data is not meaningful). You can
+selectively keep relationships with \code{keep_together} and \code{by}, or generate
+brand new values with \code{method = "synthetic"}.
 }
 \details{
-ote that the function uses the values in your data. If it contains ID variables such as
-social security numbers its values will still appear in the output.
-If you use a n that is higher than the number of rows in your original data,
-duplicates may appear which may be relevant for ID variables.
+The classic caveat of shuffling is that it re-uses the \emph{original} values, so
+identifiers such as names or social security numbers still appear in the
+output. Drop those columns with \code{sens_cols}, or use
+\verb{method = "synthetic", jitter = TRUE} for numeric columns to avoid exact
+original values.
 }
 \examples{
-dumbr(starwars, n = 10, slow = TRUE, sens_cols = c("name", "height"))
+df <- data.frame(
+  id    = 1:6,
+  group = rep(c("a", "b"), each = 3),
+  score = c(10, 12, 9, 20, 22, 19)
+)
+
+# Independent shuffle (distributions kept, relationships broken)
+dumbr(df, seed = 1)
+
+# Keep the id/score relationship, break everything else
+dumbr(df, keep_together = c("id", "score"), seed = 1)
+
+# Shuffle within each group, keeping group structure
+dumbr(df, by = "group", seed = 1)
+
+# Generate new numeric values instead of reusing originals
+dumbr(df, method = "synthetic", jitter = TRUE, sens_cols = "id", seed = 1)
 
 }

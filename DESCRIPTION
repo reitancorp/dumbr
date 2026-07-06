@@ -1,15 +1,32 @@
 Package: dumbr
 Type: Package
-Title: Shuffles your data to anonymity.
-Version: 0.1.1
-Authors@R: 
-    person("Christian", "Reitan", email = "reitan.christian@gmail.com", role = c("cre", "aut"))
-Description: It does different things
-License: MIT
+Title: Create Dummy Data Sets by Shuffling or Synthesising Your Own Data
+Version: 0.2.0
+Authors@R:
+    person("Christian", "Reitan", email = "reitan.christian@gmail.com",
+           role = c("cre", "aut"))
+Description: Build anonymised copies of your data for sharing, prototyping and
+    reproducible-research workflows. dumbr() shuffles each column
+    independently to preserve marginal distributions while breaking the
+    relationships between variables, with options to keep chosen relationships,
+    shuffle within groups, or generate new synthetic values. Helpers apply the
+    same treatment to data files and whole directories.
+License: MIT + file LICENSE
+URL: https://github.com/reitancorp/dumbr
+BugReports: https://github.com/reitancorp/dumbr/issues
+Depends:
+    R (>= 4.1.0)
 Imports:
-    dplyr,
-    magrittr
-Suggests: random
+    stats,
+    utils
+Suggests:
+    tibble,
+    readxl,
+    writexl,
+    haven,
+    random,
+    testthat (>= 3.0.0)
 Encoding: UTF-8
-LazyData: true
-RoxygenNote: 7.0.2
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Config/testthat/edition: 3

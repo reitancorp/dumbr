@@ -1,0 +1,71 @@
+make_df <- function(nr = 20) {
+  data.frame(id = seq_len(nr), grp = rep(c("x", "y"), length.out = nr),
+             val = as.numeric(seq_len(nr)), stringsAsFactors = FALSE)
+}
+
+test_that("dumbr_file round-trips a csv and drops sens_cols", {
+  dir <- withr::local_tempdir()
+  src <- file.path(dir, "data.csv")
+  write.csv(make_df(20), src, row.names = FALSE)
+
+  out <- dumbr_file(src, seed = 1, sens_cols = "id", quiet = TRUE)
+  expect_true(file.exists(out))
+  expect_equal(basename(out), "data_dummy.csv")
+
+  res <- read.csv(out)
+  expect_equal(nrow(res), 20)
+  expect_false("id" %in% names(res))
+})
+
+test_that("dumbr_file honours n and writes rds", {
+  dir <- withr::local_tempdir()
+  src <- file.path(dir, "d.rds")
+  saveRDS(make_df(10), src)
+
+  out <- dumbr_file(src, n = 25, seed = 1, quiet = TRUE)
+  expect_equal(nrow(readRDS(out)), 25)
+})
+
+test_that("dumbr_file refuses to overwrite unless asked", {
+  dir <- withr::local_tempdir()
+  src <- file.path(dir, "data.csv")
+  write.csv(make_df(10), src, row.names = FALSE)
+
+  dumbr_file(src, seed = 1, quiet = TRUE)
+  expect_error(dumbr_file(src, seed = 1, quiet = TRUE), "exists")
+  expect_silent(dumbr_file(src, seed = 1, overwrite = TRUE, quiet = TRUE))
+})
+
+test_that("dumbr_file errors on a missing file", {
+  expect_error(dumbr_file("nope.csv"), "not found")
+})
+
+test_that("dumbr_dir processes every file and returns a summary", {
+  dir <- withr::local_tempdir()
+  write.csv(make_df(10), file.path(dir, "a.csv"), row.names = FALSE)
+  write.csv(make_df(8),  file.path(dir, "b.csv"), row.names = FALSE)
+  saveRDS(make_df(5),    file.path(dir, "c.rds"))
+
+  res <- dumbr_dir(dir, seed = 1, quiet = TRUE)
+  expect_s3_class(res, "data.frame")
+  expect_equal(nrow(res), 3)
+  expect_true(all(res$status == "ok"))
+  expect_setequal(sort(res$rows), c(5, 8, 10))
+  expect_true(all(file.exists(res$output)))
+})
+
+test_that("dumbr_dir ignores previously generated dummy files", {
+  dir <- withr::local_tempdir()
+  write.csv(make_df(10), file.path(dir, "a.csv"), row.names = FALSE)
+  write.csv(make_df(10), file.path(dir, "a_dummy.csv"), row.names = FALSE)
+
+  res <- dumbr_dir(dir, output_dir = file.path(dir, "out"), seed = 1, quiet = TRUE)
+  expect_equal(nrow(res), 1)
+  expect_equal(basename(res$input), "a.csv")
+})
+
+test_that("dumbr_dir warns when nothing matches", {
+  dir <- withr::local_tempdir()
+  expect_warning(res <- dumbr_dir(dir, quiet = TRUE), "No matching")
+  expect_equal(nrow(res), 0)
+})

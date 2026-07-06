@@ -10,6 +10,7 @@ dumbr(
   method = c("shuffle", "synthetic"),
   by = NULL,
   keep_together = NULL,
+  keep_as_is = NULL,
   sens_cols = NULL,
   replace = NULL,
   jitter = FALSE,
@@ -37,6 +38,11 @@ individual row links.}
 \item{keep_together}{Optional character vector of column names that should be
 shuffled together as a block, so the relationships \emph{among them} survive.
 Applies to \code{method = "shuffle"} only.}
+
+\item{keep_as_is}{Optional character vector of column names to copy through
+unchanged (original order), instead of shuffling or synthesising them — for
+a key or category you need intact. Applies to both methods. Note the values
+are kept verbatim, so do not use it for sensitive columns.}
 
 \item{sens_cols}{Optional character vector of column names to drop before
 processing (e.g. personal identifiers). Equivalent to selecting them out

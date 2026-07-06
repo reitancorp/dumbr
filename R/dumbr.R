@@ -30,6 +30,10 @@
 #' @param keep_together Optional character vector of column names that should be
 #'   shuffled together as a block, so the relationships *among them* survive.
 #'   Applies to `method = "shuffle"` only.
+#' @param keep_as_is Optional character vector of column names to copy through
+#'   unchanged (original order), instead of shuffling or synthesising them — for
+#'   a key or category you need intact. Applies to both methods. Note the values
+#'   are kept verbatim, so do not use it for sensitive columns.
 #' @param sens_cols Optional character vector of column names to drop before
 #'   processing (e.g. personal identifiers). Equivalent to selecting them out
 #'   yourself first.
@@ -75,6 +79,7 @@ dumbr <- function(x,
                   method = c("shuffle", "synthetic"),
                   by = NULL,
                   keep_together = NULL,
+                  keep_as_is = NULL,
                   sens_cols = NULL,
                   replace = NULL,
                   jitter = FALSE,
@@ -126,6 +131,19 @@ dumbr <- function(x,
     }
     keep_together <- setdiff(keep_together, by)
   }
+  if (!is.null(keep_as_is)) {
+    bad <- setdiff(keep_as_is, names(d))
+    if (length(bad)) {
+      stop("`keep_as_is` column(s) not found: ",
+           paste(bad, collapse = ", "), call. = FALSE)
+    }
+    clash <- intersect(keep_as_is, keep_together)
+    if (length(clash)) {
+      stop("column(s) cannot be in both `keep_as_is` and `keep_together`: ",
+           paste(clash, collapse = ", "), call. = FALSE)
+    }
+    keep_as_is <- setdiff(keep_as_is, by)  # `by` columns are already kept intact
+  }
 
   if (length(n) != 1L) stop("`n` must be a single number.", call. = FALSE)
   n <- as.integer(round(n))
@@ -154,7 +172,8 @@ dumbr <- function(x,
     pieces <- lapply(split_rows, function(rows) {
       sub <- d[rows, , drop = FALSE]
       gen <- .dumbr_generate(sub[value_cols], length(rows), method,
-                             keep_together, jitter, sampler, replace = FALSE)
+                             keep_together, keep_as_is, jitter, sampler,
+                             replace = FALSE)
       cbind(sub[, by, drop = FALSE],
             as.data.frame(gen, stringsAsFactors = FALSE, check.names = FALSE))
     })
@@ -164,7 +183,8 @@ dumbr <- function(x,
 
   } else {
     # --- ungrouped path ------------------------------------------------------
-    gen <- .dumbr_generate(d, n, method, keep_together, jitter, sampler, replace)
+    gen <- .dumbr_generate(d, n, method, keep_together, keep_as_is, jitter,
+                           sampler, replace)
     out_df <- as.data.frame(gen, stringsAsFactors = FALSE, check.names = FALSE)
   }
 
@@ -174,16 +194,25 @@ dumbr <- function(x,
 
 #' Generate the shuffled / synthetic columns for one block of rows.
 #' @noRd
-.dumbr_generate <- function(d, n, method, keep_together, jitter, sampler, replace) {
+.dumbr_generate <- function(d, n, method, keep_together, keep_as_is, jitter,
+                            sampler, replace) {
   N <- nrow(d)
   cols <- names(d)
   out <- stats::setNames(vector("list", length(cols)), cols)
 
+  # columns copied through unchanged (original order, recycled if n > N)
+  keep_as_is <- intersect(cols, keep_as_is)
+  if (length(keep_as_is)) {
+    asis_idx <- if (n <= N) seq_len(n) else rep_len(seq_len(N), n)
+    for (nm in keep_as_is) out[[nm]] <- d[[nm]][asis_idx]
+  }
+  proc <- setdiff(cols, keep_as_is)
+
   if (method == "synthetic") {
-    for (nm in cols) out[[nm]] <- .dumbr_synthesize(d[[nm]], n, jitter, sampler)
+    for (nm in proc) out[[nm]] <- .dumbr_synthesize(d[[nm]], n, jitter, sampler)
   } else {
     shared_idx <- if (length(keep_together)) sampler(N, n, replace) else NULL
-    for (nm in cols) {
+    for (nm in proc) {
       idx <- if (nm %in% keep_together) shared_idx else sampler(N, n, replace)
       out[[nm]] <- d[[nm]][idx]
     }

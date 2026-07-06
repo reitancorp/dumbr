@@ -3,3 +3,4 @@
 export(dumbr)
 export(dumbr_dir)
 export(dumbr_file)
+export(is_dumb)

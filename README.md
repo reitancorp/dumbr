@@ -41,6 +41,9 @@ dumbr(df, keep_together = c("id", "score"), seed = 1)
 # Shuffle within each group, preserving group-level structure
 dumbr(df, by = "group", seed = 1)
 
+# Keep a column exactly as-is (e.g. a category you need intact)
+dumbr(df, keep_as_is = "group", seed = 1)
+
 # Drop sensitive columns entirely
 dumbr(df, sens_cols = "id", seed = 1)
 
@@ -80,6 +83,15 @@ dumbr(df, seed = 1)              # first column is `dumb = TRUE`
 dumbr(df, seed = 1, mark = FALSE)  # no marker column
 ```
 
+Check the mark before trusting data as real — works on objects and files:
+
+```r
+is_dumb(dumbr(df))        # TRUE
+is_dumb(df)               # FALSE
+is_dumb("data/patients_dumb.csv")  # TRUE, without loading the whole file
+stopifnot(!is_dumb(data)) # guard a real analysis
+```
+
 ### Options at a glance
 
 | Argument | What it does |
@@ -88,6 +100,7 @@ dumbr(df, seed = 1, mark = FALSE)  # no marker column
 | `method` | `"shuffle"` (reuse values) or `"synthetic"` (draw new values from each column's distribution). |
 | `by` | Shuffle/synthesise **within** these groups, keeping group-level structure. |
 | `keep_together` | Column names to shuffle as a block, so their mutual relationships survive. |
+| `keep_as_is` | Column names to copy through unchanged (a key/category you need intact). |
 | `sens_cols` | Column names to drop before processing. |
 | `jitter` | For `method = "synthetic"`: add distribution-scaled noise to numeric columns so exact original values are unlikely to appear. |
 | `seed` | Reproducible output. |

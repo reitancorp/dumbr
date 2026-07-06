@@ -43,6 +43,18 @@ test_that("dumbr_file errors on a missing file", {
   expect_error(dumbr_file("nope.csv"), "not found")
 })
 
+test_that("is_dumb detects marked files", {
+  dir <- withr::local_tempdir()
+  real <- file.path(dir, "real.csv")
+  write.csv(make_df(10), real, row.names = FALSE)
+  expect_false(is_dumb(real))
+
+  dumb <- dumbr_file(real, seed = 1, quiet = TRUE)
+  expect_true(is_dumb(dumb))
+
+  expect_error(is_dumb(file.path(dir, "missing.csv")), "not found")
+})
+
 test_that("dumbr_file preserves column names with spaces", {
   dir <- withr::local_tempdir()
   src <- file.path(dir, "data.csv")

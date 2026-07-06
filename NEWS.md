@@ -1,5 +1,12 @@
 # dumbr 0.2.0
 
+## New in this release
+
+* `is_dumb()` checks whether an object or a data file is marked as dumb data —
+  the companion to `mark`, e.g. `stopifnot(!is_dumb(data))`.
+* `keep_as_is=` copies chosen columns through unchanged (a key or category you
+  need intact), under either method.
+
 ## Bug fixes
 
 * The core column shuffle was indexing its randomisation matrix incorrectly,

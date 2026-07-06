@@ -159,6 +159,45 @@ test_that("matrices are marked with an attribute, not a column", {
   expect_true(isTRUE(attr(out, "dumb")))
 })
 
+test_that("keep_as_is copies columns through verbatim", {
+  df <- make_df(30)
+  out <- dumbr(df, keep_as_is = "group", seed = 1, mark = FALSE)
+  expect_identical(out$group, df$group)          # unchanged, original order
+  expect_false(all(out$score == df$score))       # others still shuffled
+})
+
+test_that("keep_as_is works under the synthetic method too", {
+  df <- make_df(30)
+  out <- dumbr(df, method = "synthetic", keep_as_is = "id", seed = 1, mark = FALSE)
+  expect_identical(out$id, df$id)
+})
+
+test_that("keep_as_is validates input", {
+  df <- make_df(10)
+  expect_error(dumbr(df, keep_as_is = "nope"), "not found")
+  expect_error(dumbr(df, keep_as_is = "id", keep_together = c("id", "score")),
+               "both")
+})
+
+test_that("is_dumb detects marked objects", {
+  df <- make_df(10)
+  expect_true(is_dumb(dumbr(df, seed = 1)))
+  expect_false(is_dumb(df))
+  expect_false(is_dumb(dumbr(df, seed = 1, mark = FALSE)))
+  expect_true(is_dumb(dumbr(df, seed = 1, mark = "is_fake"), mark = "is_fake"))
+})
+
+test_that("is_dumb detects marked matrices", {
+  m <- matrix(1:12, ncol = 3, dimnames = list(NULL, c("a", "b", "c")))
+  expect_true(is_dumb(dumbr(m, seed = 1)))
+  expect_false(is_dumb(m))
+})
+
+test_that("is_dumb rejects an unmarked column that happens to be named dumb", {
+  df <- data.frame(dumb = c(TRUE, FALSE, TRUE), x = 1:3)
+  expect_false(is_dumb(df))  # not all TRUE
+})
+
 test_that("column names with spaces are preserved", {
   df <- data.frame(a = 1:5, b = 6:10)
   names(df) <- c("my col", "another one")

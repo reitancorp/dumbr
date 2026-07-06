@@ -6,6 +6,9 @@
   the companion to `mark`, e.g. `stopifnot(!is_dumb(data))`.
 * `keep_as_is=` copies chosen columns through unchanged (a key or category you
   need intact), under either method.
+* `dumbr_check()` compares an original data set with its dumb copy and reports
+  whether distributions were preserved, whether relationships were broken, and
+  how many real rows survived intact.
 
 ## Bug fixes
 

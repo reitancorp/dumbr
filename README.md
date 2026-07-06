@@ -51,6 +51,18 @@ dumbr(df, sens_cols = "id", seed = 1)
 dumbr(df, method = "synthetic", jitter = TRUE, sens_cols = "id", seed = 1)
 ```
 
+#### Check that it worked
+
+`dumbr_check()` compares the original with its dumb copy and reports whether the
+distributions were preserved, whether the relationships were broken, and how
+many real rows survived intact:
+
+```r
+dumbr_check(df, seed = 1)             # dumb it and check
+dumbr_check(df, dumbr(df, seed = 1))  # or check a specific dumb set
+#> max |correlation|:  original 0.82  ->  dumb 0.04
+```
+
 #### Files and directories
 
 For multi-file projects you can dumb data straight from disk:

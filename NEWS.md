@@ -1,3 +1,21 @@
+# dumbr 0.3.0
+
+## New in this release
+
+* `id_cols=` pseudonymises identifier columns instead of shuffling them: each
+  distinct value is replaced by a stable, information-free code (numeric IDs
+  become opaque integers, other IDs random-looking codes). The mapping is
+  deterministic given `seed`, so the same value always yields the same code —
+  across columns, files and runs — keeping joins and repeated-ID (panel)
+  structure intact while removing the original values. Pass the same `seed` to
+  each file to anonymise a multi-file project consistently. Uses a dependency
+  -free base-R hash.
+* `method = "uniform"` draws each column uniformly from its *distinct* values,
+  keeping only the set of possible values and discarding their frequencies. It
+  is the strongest of the three scramblers — it breaks the marginal
+  distribution as well as the relationships between columns. `jitter` works with
+  it too.
+
 # dumbr 0.2.0
 
 ## New in this release

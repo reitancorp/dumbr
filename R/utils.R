@@ -68,6 +68,68 @@
   x[, c(col, setdiff(names(x), col)), drop = FALSE]
 }
 
+#' Salted FNV-1a 32-bit hash of one string, returned as a double in [0, 2^32).
+#'
+#' Pure base R, so the package carries no hashing dependency. All arithmetic is
+#' kept below 2^53 so it is exact and platform-stable. The caller mixes in the
+#' salt via the string it passes.
+#' @noRd
+.dumbr_fnv32 <- function(s) {
+  bytes <- as.integer(charToRaw(s))
+  h <- 2166136261            # FNV-1a offset basis
+  P <- 16777619              # FNV-1a prime
+  for (b in bytes) {
+    low <- h %% 256
+    h <- h - low + bitwXor(as.integer(low), b)              # XOR the low byte
+    hi <- h %/% 65536
+    lo <- h %% 65536
+    h <- ((hi * P %% 65536) * 65536 + lo * P) %% 4294967296 # (h * P) mod 2^32
+  }
+  h
+}
+
+#' Deterministic pseudonym mapping for one ID column.
+#'
+#' The same input value always maps to the same output (given `salt`), so
+#' repeated IDs, cross-column keys and cross-file joins survive, while the value
+#' itself carries no information. Numeric IDs become opaque integers; character
+#' / factor / other IDs become random-looking hex codes. Missing values stay
+#' missing. Uses the salted FNV-1a hash above (no dependency, no RNG — so it is
+#' independent of `secure` and stable across files sharing the same `seed`).
+#' @noRd
+.dumbr_anon_id <- function(v, salt) {
+  is_na <- is.na(v)
+  key <- as.character(v)
+  u <- unique(key[!is_na])
+
+  pre <- paste0(as.character(salt), ":a:")
+  h1 <- vapply(u, function(s) .dumbr_fnv32(paste0(pre, s)),
+               numeric(1), USE.NAMES = FALSE)
+  h2 <- vapply(u, function(s) .dumbr_fnv32(paste0(sub(":a:$", ":b:", pre), s)),
+               numeric(1), USE.NAMES = FALSE)
+
+  if (is.numeric(v)) {
+    M <- 2147483647L                              # .Machine$integer.max
+    codes_u <- 1 + ((h1 + h2 * 65599) %% M)       # opaque integer in [1, M]
+    if (anyDuplicated(codes_u)) {
+      warning("dumbr: two distinct IDs collided on the same numeric code; ",
+              "use character IDs or a different `seed` for guaranteed ",
+              "uniqueness at this scale.", call. = FALSE)
+    }
+    codes_u <- as.integer(codes_u)
+    out <- rep(NA_integer_, length(key))
+  } else {
+    hx <- function(x) sprintf("%04x%04x", as.integer(x %/% 65536),
+                              as.integer(x %% 65536))
+    codes_u <- paste0(hx(h1), hx(h2))             # 16-char hex, ~collision-free
+    out <- rep(NA_character_, length(key))
+  }
+
+  out[!is_na] <- codes_u[match(key[!is_na], u)]
+  if (is.factor(v)) out <- factor(out)
+  out
+}
+
 #' Is a column numeric-like (safe to jitter as a number)?
 #' @noRd
 .dumbr_is_numericish <- function(v) {
@@ -76,17 +138,19 @@
 
 #' Draw `n` synthetic values for one column.
 #'
-#' Values are resampled from the column's empirical distribution (with
-#' replacement), which preserves both the observed frequencies and the rate of
-#' missing values, and keeps the column's class. For numeric / date columns,
-#' `jitter = TRUE` adds a smoothed-bootstrap Gaussian noise scaled to the data
-#' so exact original values are unlikely to survive.
+#' Values are drawn (with replacement) from `pool`, keeping the column's class.
+#' The default `pool = v` is the column itself, so the observed frequencies and
+#' missing-value rate are preserved (`method = "synthetic"`). Passing
+#' `pool = unique(v)` instead draws uniformly from the distinct values, dropping
+#' the distribution and keeping only the support (`method = "uniform"`). For
+#' numeric / date columns, `jitter = TRUE` adds smoothed-bootstrap Gaussian
+#' noise scaled to the data so exact original values are unlikely to survive.
 #' @noRd
-.dumbr_synthesize <- function(v, n, jitter, sampler) {
+.dumbr_synthesize <- function(v, n, jitter, sampler, pool = v) {
   if (length(v) == 0L) return(v[integer(0)])
 
-  idx <- sampler(length(v), n, replace = TRUE)
-  out <- v[idx]  # preserves class, observed frequencies and NA rate
+  idx <- sampler(length(pool), n, replace = TRUE)
+  out <- pool[idx]  # preserves class; frequencies follow `pool`
 
   if (jitter && .dumbr_is_numericish(v)) {
     obs <- as.numeric(v[!is.na(v)])

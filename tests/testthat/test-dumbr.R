@@ -103,6 +103,33 @@ test_that("synthetic preserves missing values in the distribution", {
   expect_lt(abs(mean(is.na(out$x)) - 0.3), 0.1)
 })
 
+test_that("uniform draws from the distinct values, dropping frequencies", {
+  # 'a' appears 90x, 'b' 10x; uniform should even them out, unlike shuffle
+  df <- data.frame(g = rep(c("a", "b"), times = c(90, 10)),
+                   stringsAsFactors = FALSE)
+  out <- dumbr(df, method = "uniform", n = 1000, seed = 1, mark = FALSE)
+  # every output value is one of the originals, but 'b' is now far more common
+  expect_true(all(out$g %in% c("a", "b")))
+  expect_gt(mean(out$g == "b"), 0.3)   # was 0.1 in the input
+})
+
+test_that("uniform keeps column class and supports jitter", {
+  df <- make_df(50)
+  out <- dumbr(df, method = "uniform", seed = 1, mark = FALSE)
+  expect_type(out$score, "double")
+  expect_true(all(out$score %in% df$score))  # no jitter: verbatim distinct values
+
+  outj <- dumbr(df, method = "uniform", jitter = TRUE, seed = 1, mark = FALSE)
+  expect_true(any(!(outj$score %in% df$score)))  # jitter makes new values
+  expect_true(all(outj$score >= min(df$score) & outj$score <= max(df$score)))
+})
+
+test_that("keep_together is ignored (with a warning) under uniform", {
+  df <- make_df(20)
+  expect_warning(dumbr(df, method = "uniform", keep_together = c("id", "score"),
+                       seed = 1), "uniform")
+})
+
 test_that("column classes are preserved", {
   df <- data.frame(
     i = 1:20L,
@@ -177,6 +204,50 @@ test_that("keep_as_is validates input", {
   expect_error(dumbr(df, keep_as_is = "nope"), "not found")
   expect_error(dumbr(df, keep_as_is = "id", keep_together = c("id", "score")),
                "both")
+})
+
+test_that("id_cols pseudonymises consistently and drops the original values", {
+  df <- data.frame(pid = c(101, 101, 202, 303, 303, 303), v = 1:6)
+  out <- dumbr(df, id_cols = "pid", seed = 1, mark = FALSE)
+
+  # numeric id -> opaque integer, no original value survives
+  expect_type(out$pid, "integer")
+  expect_false(any(out$pid %in% df$pid))
+  # same original id -> same code (repeated/panel structure preserved)
+  expect_equal(out$pid[1], out$pid[2])                 # both were 101
+  expect_true(all(out$pid[4:6] == out$pid[4]))         # all were 303
+  # distinct originals -> distinct codes
+  expect_equal(length(unique(out$pid)), length(unique(df$pid)))
+})
+
+test_that("id_cols is stable across calls, files and column order (given a seed)", {
+  a <- data.frame(key = c("A7X", "B2Q", "A7X"), stringsAsFactors = FALSE)
+  b <- data.frame(other = 1:2, key = c("B2Q", "A7X"), stringsAsFactors = FALSE)
+
+  oa <- dumbr(a, id_cols = "key", seed = 42, mark = FALSE)
+  ob <- dumbr(b, id_cols = "key", seed = 42, mark = FALSE)
+
+  # character id -> random-looking code, and "A7X" maps the same in both frames
+  expect_type(oa$key, "character")
+  a7x <- oa$key[a$key == "A7X"][1]
+  expect_equal(ob$key[b$key == "A7X"], a7x)
+  # a different seed gives a different pseudonym
+  expect_false(identical(dumbr(a, id_cols = "key", seed = 1, mark = FALSE)$key[1],
+                         oa$key[1]))
+})
+
+test_that("id_cols keeps NA as NA and preserves factor class", {
+  df <- data.frame(id = factor(c("x", NA, "y", "x")), v = 1:4)
+  out <- dumbr(df, id_cols = "id", seed = 1, mark = FALSE)
+  expect_s3_class(out$id, "factor")
+  expect_true(is.na(out$id[2]))
+  expect_equal(out$id[1], out$id[4])   # both "x"
+})
+
+test_that("id_cols validates and rejects conflicting roles", {
+  df <- make_df(10)
+  expect_error(dumbr(df, id_cols = "nope"), "not found")
+  expect_error(dumbr(df, id_cols = "id", keep_as_is = "id"), "another role")
 })
 
 test_that("is_dumb detects marked objects", {

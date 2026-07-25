@@ -20,8 +20,14 @@
 #' @param n Number of rows in the result. Defaults to `nrow(x)`. If `n` is
 #'   greater than the number of rows, values are sampled with replacement (see
 #'   `replace`). Ignored when `by` is supplied (group sizes are preserved).
-#' @param method Either `"shuffle"` (default) to reorder existing values, or
-#'   `"synthetic"` to draw new values from each column's distribution.
+#' @param method How new values are generated:
+#'   * `"shuffle"` (default) reorders the existing values, preserving each
+#'     column's distribution exactly.
+#'   * `"synthetic"` resamples each column's values with replacement, preserving
+#'     the distribution (and missing-value rate) on average.
+#'   * `"uniform"` draws uniformly from each column's *distinct* values, keeping
+#'     only the set of possible values and discarding their frequencies (the
+#'     strongest anonymisation). `NA` counts as a value when the column has any.
 #' @param by Optional character vector of column names. When supplied, shuffling
 #'   / synthesis happens *within* each group defined by these columns, and the
 #'   `by` columns themselves are left intact. This preserves group-level
@@ -34,14 +40,25 @@
 #'   unchanged (original order), instead of shuffling or synthesising them — for
 #'   a key or category you need intact. Applies to both methods. Note the values
 #'   are kept verbatim, so do not use it for sensitive columns.
+#' @param id_cols Optional character vector of identifier columns to
+#'   *pseudonymise* rather than shuffle: each distinct value is replaced by a
+#'   stable, information-free code (numeric IDs become opaque integers; other
+#'   IDs become random-looking codes). The mapping is deterministic given
+#'   `seed`, so the same value always yields the same code — across columns,
+#'   across files, and across runs — which keeps joins and repeated-ID (panel)
+#'   structure intact while removing the original values. Missing values stay
+#'   missing. Unlike a value drawn by the scramble methods, a pseudonym is a
+#'   genuine one-way replacement, so it is safe for direct identifiers. To keep
+#'   IDs consistent across a multi-file project, pass the same `seed` to each
+#'   call (e.g. via [dumbr_dir()]).
 #' @param sens_cols Optional character vector of column names to drop before
 #'   processing (e.g. personal identifiers). Equivalent to selecting them out
 #'   yourself first.
 #' @param replace Sampling with replacement when reordering. `NULL` (default)
 #'   chooses automatically: `TRUE` when `n > nrow(x)`, otherwise `FALSE`.
-#' @param jitter For `method = "synthetic"` only: add distribution-scaled noise
-#'   to numeric (and date) columns so exact original values are unlikely to
-#'   appear. Defaults to `FALSE`.
+#' @param jitter For `method = "synthetic"` or `"uniform"`: add
+#'   distribution-scaled noise to numeric (and date) columns so exact original
+#'   values are unlikely to appear. Defaults to `FALSE`.
 #' @param seed Optional integer seed for reproducible output.
 #' @param secure If `TRUE`, seed base R's generator using true randomness from
 #'   the \pkg{random} package (random.org). Falls back to base R with a message
@@ -73,13 +90,17 @@
 #' # Generate new numeric values instead of reusing originals
 #' dumbr(df, method = "synthetic", jitter = TRUE, sens_cols = "id", seed = 1)
 #'
+#' # Pseudonymise the id: opaque but stable, so joins still work
+#' dumbr(df, id_cols = "id", seed = 1)
+#'
 #' @export
 dumbr <- function(x,
                   n = nrow(x),
-                  method = c("shuffle", "synthetic"),
+                  method = c("shuffle", "synthetic", "uniform"),
                   by = NULL,
                   keep_together = NULL,
                   keep_as_is = NULL,
+                  id_cols = NULL,
                   sens_cols = NULL,
                   replace = NULL,
                   jitter = FALSE,
@@ -117,8 +138,8 @@ dumbr <- function(x,
       stop("`keep_together` column(s) not found: ",
            paste(bad, collapse = ", "), call. = FALSE)
     }
-    if (method == "synthetic") {
-      warning("`keep_together` is ignored for method = \"synthetic\".",
+    if (method != "shuffle") {
+      warning("`keep_together` is ignored for method = \"", method, "\".",
               call. = FALSE)
       keep_together <- NULL
     }
@@ -144,6 +165,18 @@ dumbr <- function(x,
     }
     keep_as_is <- setdiff(keep_as_is, by)  # `by` columns are already kept intact
   }
+  if (!is.null(id_cols)) {
+    bad <- setdiff(id_cols, names(d))
+    if (length(bad)) {
+      stop("`id_cols` column(s) not found: ",
+           paste(bad, collapse = ", "), call. = FALSE)
+    }
+    clash <- intersect(id_cols, c(keep_together, keep_as_is, by))
+    if (length(clash)) {
+      stop("column(s) cannot be `id_cols` and another role at once: ",
+           paste(clash, collapse = ", "), call. = FALSE)
+    }
+  }
 
   if (length(n) != 1L) stop("`n` must be a single number.", call. = FALSE)
   n <- as.integer(round(n))
@@ -157,6 +190,7 @@ dumbr <- function(x,
   }
 
   sampler <- .dumbr_sampler(secure = secure, seed = seed)
+  id_salt <- if (is.null(seed)) 0L else seed  # stable pseudonyms across files
 
   # --- grouped path ----------------------------------------------------------
   if (!is.null(by)) {
@@ -172,8 +206,8 @@ dumbr <- function(x,
     pieces <- lapply(split_rows, function(rows) {
       sub <- d[rows, , drop = FALSE]
       gen <- .dumbr_generate(sub[value_cols], length(rows), method,
-                             keep_together, keep_as_is, jitter, sampler,
-                             replace = FALSE)
+                             keep_together, keep_as_is, id_cols, id_salt,
+                             jitter, sampler, replace = FALSE)
       cbind(sub[, by, drop = FALSE],
             as.data.frame(gen, stringsAsFactors = FALSE, check.names = FALSE))
     })
@@ -183,8 +217,8 @@ dumbr <- function(x,
 
   } else {
     # --- ungrouped path ------------------------------------------------------
-    gen <- .dumbr_generate(d, n, method, keep_together, keep_as_is, jitter,
-                           sampler, replace)
+    gen <- .dumbr_generate(d, n, method, keep_together, keep_as_is, id_cols,
+                           id_salt, jitter, sampler, replace)
     out_df <- as.data.frame(gen, stringsAsFactors = FALSE, check.names = FALSE)
   }
 
@@ -194,22 +228,29 @@ dumbr <- function(x,
 
 #' Generate the shuffled / synthetic columns for one block of rows.
 #' @noRd
-.dumbr_generate <- function(d, n, method, keep_together, keep_as_is, jitter,
-                            sampler, replace) {
+.dumbr_generate <- function(d, n, method, keep_together, keep_as_is, id_cols,
+                            id_salt, jitter, sampler, replace) {
   N <- nrow(d)
   cols <- names(d)
   out <- stats::setNames(vector("list", length(cols)), cols)
 
-  # columns copied through unchanged (original order, recycled if n > N)
+  # columns carried in original order (recycled if n > N): copied verbatim
+  # (keep_as_is) or pseudonymised in place (id_cols)
   keep_as_is <- intersect(cols, keep_as_is)
-  if (length(keep_as_is)) {
+  id_cols <- intersect(cols, id_cols)
+  carried <- c(keep_as_is, id_cols)
+  if (length(carried)) {
     asis_idx <- if (n <= N) seq_len(n) else rep_len(seq_len(N), n)
     for (nm in keep_as_is) out[[nm]] <- d[[nm]][asis_idx]
+    for (nm in id_cols)    out[[nm]] <- .dumbr_anon_id(d[[nm]][asis_idx], id_salt)
   }
-  proc <- setdiff(cols, keep_as_is)
+  proc <- setdiff(cols, carried)
 
-  if (method == "synthetic") {
-    for (nm in proc) out[[nm]] <- .dumbr_synthesize(d[[nm]], n, jitter, sampler)
+  if (method == "synthetic" || method == "uniform") {
+    for (nm in proc) {
+      pool <- if (method == "uniform") unique(d[[nm]]) else d[[nm]]
+      out[[nm]] <- .dumbr_synthesize(d[[nm]], n, jitter, sampler, pool = pool)
+    }
   } else {
     shared_idx <- if (length(keep_together)) sampler(N, n, replace) else NULL
     for (nm in proc) {

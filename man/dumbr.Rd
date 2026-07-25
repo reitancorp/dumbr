@@ -7,10 +7,11 @@
 dumbr(
   x,
   n = nrow(x),
-  method = c("shuffle", "synthetic"),
+  method = c("shuffle", "synthetic", "uniform"),
   by = NULL,
   keep_together = NULL,
   keep_as_is = NULL,
+  id_cols = NULL,
   sens_cols = NULL,
   replace = NULL,
   jitter = FALSE,
@@ -26,8 +27,16 @@ dumbr(
 greater than the number of rows, values are sampled with replacement (see
 \code{replace}). Ignored when \code{by} is supplied (group sizes are preserved).}
 
-\item{method}{Either \code{"shuffle"} (default) to reorder existing values, or
-\code{"synthetic"} to draw new values from each column's distribution.}
+\item{method}{How new values are generated:
+\itemize{
+\item \code{"shuffle"} (default) reorders the existing values, preserving each
+column's distribution exactly.
+\item \code{"synthetic"} resamples each column's values with replacement, preserving
+the distribution (and missing-value rate) on average.
+\item \code{"uniform"} draws uniformly from each column's \emph{distinct} values, keeping
+only the set of possible values and discarding their frequencies (the
+strongest anonymisation). \code{NA} counts as a value when the column has any.
+}}
 
 \item{by}{Optional character vector of column names. When supplied, shuffling
 / synthesis happens \emph{within} each group defined by these columns, and the
@@ -44,6 +53,18 @@ unchanged (original order), instead of shuffling or synthesising them — for
 a key or category you need intact. Applies to both methods. Note the values
 are kept verbatim, so do not use it for sensitive columns.}
 
+\item{id_cols}{Optional character vector of identifier columns to
+\emph{pseudonymise} rather than shuffle: each distinct value is replaced by a
+stable, information-free code (numeric IDs become opaque integers; other
+IDs become random-looking codes). The mapping is deterministic given
+\code{seed}, so the same value always yields the same code — across columns,
+across files, and across runs — which keeps joins and repeated-ID (panel)
+structure intact while removing the original values. Missing values stay
+missing. Unlike a value drawn by the scramble methods, a pseudonym is a
+genuine one-way replacement, so it is safe for direct identifiers. To keep
+IDs consistent across a multi-file project, pass the same \code{seed} to each
+call (e.g. via \code{\link[=dumbr_dir]{dumbr_dir()}}).}
+
 \item{sens_cols}{Optional character vector of column names to drop before
 processing (e.g. personal identifiers). Equivalent to selecting them out
 yourself first.}
@@ -51,9 +72,9 @@ yourself first.}
 \item{replace}{Sampling with replacement when reordering. \code{NULL} (default)
 chooses automatically: \code{TRUE} when \code{n > nrow(x)}, otherwise \code{FALSE}.}
 
-\item{jitter}{For \code{method = "synthetic"} only: add distribution-scaled noise
-to numeric (and date) columns so exact original values are unlikely to
-appear. Defaults to \code{FALSE}.}
+\item{jitter}{For \code{method = "synthetic"} or \code{"uniform"}: add
+distribution-scaled noise to numeric (and date) columns so exact original
+values are unlikely to appear. Defaults to \code{FALSE}.}
 
 \item{seed}{Optional integer seed for reproducible output.}
 
@@ -106,5 +127,8 @@ dumbr(df, by = "group", seed = 1)
 
 # Generate new numeric values instead of reusing originals
 dumbr(df, method = "synthetic", jitter = TRUE, sens_cols = "id", seed = 1)
+
+# Pseudonymise the id: opaque but stable, so joins still work
+dumbr(df, id_cols = "id", seed = 1)
 
 }

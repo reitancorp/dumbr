@@ -4,7 +4,7 @@
 Imagine one of the following:
 
 * You have a coding problem and want to ask for help, but you cannot share your data because it contains sensitive information.
-* You have sensitive data and want a dumb set to experiment with in a non-secure or not-allowed environment (for instance Posit/RStudio Cloud).
+* You have sensitive data and want a dumb set to experiment with in a non-secure or not-allowed environment (for instance a cloud platform or an AI service).
 * You have level 1000 scientific integrity and want to build your analyses on a dumb set before looking at the real results.
 
 `dumbr()` helps with this. It takes your data set and returns a new "dumb" one, *keeping formatting, values and distributions*. Because the dumb values come from your original data, each column's distribution is the same. By default the relationships **between** columns are broken (each column is shuffled independently), so a baseline table stays meaningful but a regression will not — unless you ask to keep specific relationships.
@@ -16,6 +16,36 @@ The point is that you can write and test your code against dumb data and simply 
 ```r
 # install.packages("remotes")
 remotes::install_github("reitancorp/dumbr")
+```
+
+### A quick example
+
+```r
+library(dumbr)
+
+df <- data.frame(
+  age   = c(31, 45, 27, 52, 39, 44),
+  spend = c(120, 340, 90, 510, 260, 300)
+)
+
+dumbr(df, seed = 1, mark = FALSE)
+#>   age spend
+#> 1  31    90
+#> 2  52   340
+#> 3  27   300
+#> 4  44   510
+#> 5  45   120
+#> 6  39   260
+```
+
+Every column still holds exactly its original values, so summaries match — but
+the strong `age`–`spend` link is gone, so the data is safe to share.
+`dumbr_check()` confirms both at once:
+
+```r
+dumbr_check(df, seed = 1)
+#> Distributions preserved:  age exact, spend exact
+#> max |correlation|:  original 0.98  ->  dumb 0.32
 ```
 
 ### Usage
@@ -47,9 +77,33 @@ dumbr(df, keep_as_is = "group", seed = 1)
 # Drop sensitive columns entirely
 dumbr(df, sens_cols = "id", seed = 1)
 
+# Pseudonymise an identifier: opaque codes that still join and repeat correctly
+dumbr(df, id_cols = "id", seed = 1)
+
 # Generate brand-new numeric values instead of reusing originals
 dumbr(df, method = "synthetic", jitter = TRUE, sens_cols = "id", seed = 1)
+
+# Strongest scramble: draw uniformly from each column's distinct values,
+# discarding the distribution as well as the relationships
+dumbr(df, method = "uniform", seed = 1)
 ```
+
+### How the anonymisation works
+
+A `dumbr()` call combines two ideas. First it **scrambles values** with a
+`method`, breaking the links between columns so the data is safe to share — the
+three methods trade realism for anonymity:
+
+| `method` | What it does | Reach for it when |
+|---|---|---|
+| `"shuffle"` (default) | reorders each column on its own — same values, same distribution, links broken | you want the most realistic dummy set |
+| `"synthetic"` | resamples each column's distribution (add `jitter` for brand-new numbers) | verbatim original values must not appear |
+| `"uniform"` | draws evenly from each column's *distinct* values, dropping the distribution too | you want the strongest scramble and don't need realism |
+
+Then it lets you **protect specific columns** from the scramble: `keep_together`
+and `by` *preserve* chosen relationships, `keep_as_is` copies a column through
+untouched, `id_cols` *pseudonymises* an identifier into opaque but join-stable
+codes (see below), and `sens_cols` drops a column entirely.
 
 #### Check that it worked
 
@@ -62,6 +116,26 @@ dumbr_check(df, seed = 1)             # dumb it and check
 dumbr_check(df, dumbr(df, seed = 1))  # or check a specific dumb set
 #> max |correlation|:  original 0.82  ->  dumb 0.04
 ```
+
+#### Anonymising identifiers
+
+The scramble methods *break* row identity; sometimes you instead want to *keep*
+the identity but strip its meaning — an opaque key that still joins across tables
+and repeats correctly within a panel. `id_cols` pseudonymises: every distinct
+value is replaced by a stable, information-free code (numeric IDs become opaque
+integers, text IDs become random codes), missing values stay missing, and the
+mapping is deterministic given `seed`.
+
+```r
+dumbr(patients, id_cols = "pid", seed = 7)  # "A7X" -> 94a06d5da4c3bc94
+dumbr(visits,   id_cols = "pid", seed = 7)  # "A7X" -> 94a06d5da4c3bc94 (same!)
+```
+
+Because the code depends only on the value and the seed, **passing the same
+`seed` to every file keeps joins working across a whole multi-file project** —
+so a pseudonymised `dumbr_dir()` run stays relationally intact. Unlike a shuffled
+value, a pseudonym is a genuine one-way replacement, so it is safe for direct
+identifiers (names, SSNs, …).
 
 #### Files and directories
 
@@ -109,10 +183,11 @@ stopifnot(!is_dumb(data)) # guard a real analysis
 | Argument | What it does |
 |---|---|
 | `n` | Number of rows in the result (sampled with replacement when larger than the input). |
-| `method` | `"shuffle"` (reuse values) or `"synthetic"` (draw new values from each column's distribution). |
+| `method` | `"shuffle"` (reuse values), `"synthetic"` (resample each column's distribution), or `"uniform"` (draw evenly from each column's distinct values, dropping the distribution). |
 | `by` | Shuffle/synthesise **within** these groups, keeping group-level structure. |
 | `keep_together` | Column names to shuffle as a block, so their mutual relationships survive. |
 | `keep_as_is` | Column names to copy through unchanged (a key/category you need intact). |
+| `id_cols` | Identifier columns to pseudonymise: stable, information-free codes that preserve joins and repeated-ID structure (same value, same seed → same code, across files). |
 | `sens_cols` | Column names to drop before processing. |
 | `jitter` | For `method = "synthetic"`: add distribution-scaled noise to numeric columns so exact original values are unlikely to appear. |
 | `seed` | Reproducible output. |

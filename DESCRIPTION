@@ -1,7 +1,7 @@
 Package: dumbr
 Type: Package
 Title: Create Dummy Data Sets by Shuffling or Synthesising Your Own Data
-Version: 0.2.0
+Version: 0.3.0
 Authors@R:
     person("Christian", "Reitan", email = "reitan.christian@gmail.com",
            role = c("cre", "aut"))

@@ -4,12 +4,15 @@
 \alias{dumbr_from_meta}
 \title{Generate fully synthetic data from a data description}
 \usage{
-dumbr_from_meta(meta, n = 100, seed = NULL, mark = TRUE)
+dumbr_from_meta(meta, n = NULL, seed = NULL, mark = TRUE)
 }
 \arguments{
 \item{meta}{A \code{dumbr_meta} object.}
 
-\item{n}{Rows per table. Defaults to 100.}
+\item{n}{Rows per table: a single number, or a named vector with one value
+per table (e.g. \code{c(persons = 100, admissions = 300)}). Defaults to 100, or
+for several tables, 100 rows in the smallest table and the others scaled
+to keep their relative sizes.}
 
 \item{seed}{Optional integer seed for reproducible output.}
 
@@ -24,7 +27,13 @@ Builds a data set that matches a \code{\link[=dumbr_meta]{dumbr_meta()}} descrip
 types, missingness, ranges, levels and identifier patterns — without using a
 single real value. Unlike \code{\link[=dumbr]{dumbr()}}, which reshuffles the original values,
 nothing here comes from the real data, so it is suitable for running code
-in an environment where the data may not go. Columns are generated
-independently, so relationships between them are not reproduced; shared key
-columns are drawn from a common pool so that joins between tables work.
+in an environment where the data may not go.
+}
+\details{
+Identifier columns keep their structure: consecutive integers stay
+consecutive, repeated identifiers get roughly the described number of rows
+per value (e.g. several admissions per person), and identifiers shared
+between tables are drawn so that about the described share of values match,
+so joins behave like they do on the real data. Other columns are generated
+independently, so relationships between them are not reproduced.
 }

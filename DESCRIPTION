@@ -28,6 +28,8 @@ Suggests:
     arrow,
     random,
     jsonlite,
+    duckdb,
+    DBI,
     testthat (>= 3.0.0)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

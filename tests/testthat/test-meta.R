@@ -73,3 +73,61 @@ test_that("meta can be written as markdown and json", {
   js <- tempfile(fileext = ".json"); dumbr_meta_write(m, js)
   expect_equal(jsonlite::fromJSON(js)$tables$data$rows, 300)
 })
+
+make_registry <- function() {
+  set.seed(7)
+  persons <- data.frame(lopnr = 1:400, age = round(rnorm(400, 68, 11)))
+  visits <- data.frame(lopnr = c(sample(1:350, 1200, replace = TRUE), 401:450),   # most have several visits; some not in persons
+                       icd = sample(c("I21", "I50", "E11"), 1250, replace = TRUE))
+  list(persons = persons, visits = visits)
+}
+
+test_that("identifier structure is described: consecutive keys and rows per value", {
+  m <- dumbr_meta(make_registry())
+  p <- m$tables$persons$columns[[1]]
+  v <- m$tables$visits$columns[[1]]
+  expect_true(p$sequential)
+  expect_match(v$role, "identifier")
+  expect_gt(v$rows_per_value$median, 2)
+  expect_null(v$top_levels)                          # id values never listed
+})
+
+test_that("repeated character identifiers are described by pattern, not values", {
+  set.seed(3)
+  ids <- sprintf("P%05d", sample(1:200, 2000, replace = TRUE))
+  m <- dumbr_meta(data.frame(pid = ids, x = rnorm(2000)))
+  c <- m$tables$data$columns[[1]]
+  expect_match(c$role, "identifier")
+  expect_null(c$top_levels)
+  expect_false(any(vapply(unique(ids)[1:20], grepl, TRUE, x = paste(format(m), collapse = " "), fixed = TRUE)))
+})
+
+test_that("synthetic identifiers keep structure and join share", {
+  m <- dumbr_meta(make_registry())
+  s <- dumbr_from_meta(m, n = c(persons = 400, visits = 1250), seed = 1)
+  expect_identical(sort(s$persons$lopnr), 1:400)                       # consecutive keys
+  per <- table(s$visits$lopnr)
+  expect_gt(stats::median(as.numeric(per)), 2)                         # several rows per person
+  share <- mean(unique(s$visits$lopnr) %in% s$persons$lopnr)
+  real <- m$joins[[1]]$match_to_pct / 100
+  expect_lt(abs(share - real), 0.1)                                    # about the same share matches
+})
+
+test_that("default n keeps relative table sizes", {
+  s <- dumbr_from_meta(dumbr_meta(make_registry()), seed = 1)
+  expect_equal(nrow(s$persons), 100)
+  expect_gt(nrow(s$visits), 250)
+})
+
+test_that("duckdb engine gives the same description as the memory engine", {
+  skip_if_not_installed("duckdb")
+  skip_if_not_installed("arrow")
+  dir <- tempfile(); dir.create(dir)
+  reg <- make_registry()
+  for (tn in names(reg)) arrow::write_parquet(reg[[tn]], file.path(dir, paste0(tn, ".parquet")))
+  a <- dumbr_meta(dir, engine = "memory")
+  b <- dumbr_meta(dir, engine = "duckdb")
+  strip <- function(m) lapply(m$tables, function(t) lapply(t$columns, function(c) c[setdiff(names(c), "class")]))
+  expect_equal(strip(a), strip(b), tolerance = 0.02)
+  expect_equal(a$joins, b$joins)
+})

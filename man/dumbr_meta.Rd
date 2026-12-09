@@ -9,12 +9,13 @@ dumbr_meta(
   k = 10,
   max_levels = 30,
   date_unit = c("month", "year", "day"),
-  digits = 2
+  digits = 2,
+  engine = c("auto", "memory", "duckdb")
 )
 }
 \arguments{
 \item{x}{A \code{data.frame}, tibble or \code{matrix}, a named list of them, or a path
-to a data file or directory (read with the same readers as \code{\link[=dumbr_file]{dumbr_file()}}).}
+to a data file or a directory of data files.}
 
 \item{k}{Smallest number of observations a category level must have to be
 named. Defaults to 10.}
@@ -26,11 +27,14 @@ are summarised rather than listed. Defaults to 30.}
 \code{"day"}.}
 
 \item{digits}{Significant digits for numeric summaries. Defaults to 2.}
+
+\item{engine}{\code{"auto"} (default) uses DuckDB for Parquet and CSV paths when
+\pkg{duckdb} is installed, and reads into memory otherwise; \code{"memory"} or
+\code{"duckdb"} forces one.}
 }
 \value{
-An object of class \code{dumbr_meta}: a list with one element per table,
-each holding \code{rows}, \code{columns} (a list of column descriptions) and \code{keys},
-plus \code{joins} when several tables are given.
+An object of class \code{dumbr_meta}: a list with \code{tables} (one element
+per table, holding \code{rows}, \code{columns} and \code{keys}), \code{joins} and \code{settings}.
 }
 \description{
 \code{dumbr_meta()} builds a description of a data set — column names, types,
@@ -51,9 +55,15 @@ rarer levels are counted, not named;
 \item shares and counts are rounded.
 }
 
-Pass a named list of data frames to describe several tables at once; columns
-that share a name across tables are reported as possible join keys, with the
-share of values that match.
+Identifier columns also get their \emph{structure}: whether they are consecutive
+integers, and how many rows each value typically has (e.g. admissions per
+person). Pass a named list of data frames, or a directory, to describe
+several tables at once; columns that share a name across tables are reported
+as possible join keys, with the share of values that match.
+
+Large files do not need to fit in memory: with \code{engine = "duckdb"} (the
+default for Parquet and CSV paths when \pkg{duckdb} is installed) every
+statistic is computed by DuckDB directly on the files.
 
 Use \code{\link[=dumbr_from_meta]{dumbr_from_meta()}} to turn a description into a fully synthetic data set
 that code can be run against, and \code{format()} or \code{print()} to get Markdown you

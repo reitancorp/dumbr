@@ -1,5 +1,5 @@
 # dumbr
-### Create dumb data sets based on your own data.
+### A package to create (more) anonymous data
 
 Imagine one of the following:
 

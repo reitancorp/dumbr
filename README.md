@@ -1,6 +1,8 @@
 # dumbr
 ### A package to create (more) anonymous data
 
+> **Disclaimer.** dumbr makes data *safer* to share, not *safe*. Whether it protects your data well enough depends on the data, and judging that is up to you. See [Your responsibility](#your-responsibility).
+
 Imagine one of the following:
 
 * You have a coding problem and want to ask for help, but you cannot share your data because it contains sensitive information.

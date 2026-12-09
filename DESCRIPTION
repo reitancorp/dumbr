@@ -1,7 +1,7 @@
 Package: dumbr
 Type: Package
 Title: Create Dummy Data Sets by Shuffling or Synthesising Your Own Data
-Version: 0.3.0
+Version: 0.3.0.9000
 Authors@R:
     person("Christian", "Reitan", email = "reitan.christian@gmail.com",
            role = c("cre", "aut"))
@@ -27,8 +27,9 @@ Suggests:
     nanoparquet,
     arrow,
     random,
+    jsonlite,
     testthat (>= 3.0.0)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

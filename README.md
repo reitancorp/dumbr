@@ -11,6 +11,22 @@ Imagine one of the following:
 
 The point is that you can write and test your code against dumb data and simply switch to the real data when you are ready.
 
+### Describe your data instead of sharing it
+
+Often a colleague or a coding agent does not need your data at all, only to know what it looks like. `dumbr_meta()` produces that description without any data values:
+
+```r
+meta <- dumbr_meta(list(patients = patients, admissions = admissions))
+meta                                   # Markdown, ready to paste into a prompt
+dumbr_meta_write(meta, "data_description.md")
+```
+
+It is built not to leak individuals through the metadata: ranges are rounded 5th–95th percentiles rather than min/max, category levels are named only when each has at least `k` (default 10) observations, dates are shown by month, and identifiers and free text are described by their pattern (`99999999-9999`) or length. Columns shared between tables are reported as possible joins.
+
+`dumbr_from_meta(meta, n = 200)` then generates fully synthetic data from the description — no real value is used — so the code an agent writes can be run before it ever touches the real data.
+
+Whether even aggregated metadata may leave a secure environment depends on your data-use agreements; check them.
+
 ### Installation
 
 ```r

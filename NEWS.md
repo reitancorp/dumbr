@@ -1,3 +1,20 @@
+# dumbr 0.4.0 (development)
+
+## New in this release
+
+* `dumbr_meta()` describes a data set without revealing its data, so you can
+  hand the description to a colleague or a coding agent instead of the data.
+  It reports names, types, missingness, rounded 5th–95th percentiles (never the
+  exact min/max), category levels only when each has at least `k`
+  observations, dates coarsened to month or year, identifier and free-text
+  columns by pattern or length, key candidates and, for several tables, the
+  columns that join them. `print()` gives Markdown ready to paste into a prompt;
+  `dumbr_meta_write()` saves it as `.md` or `.json`. Accepts a data frame, a
+  named list of data frames, a file or a directory.
+* `dumbr_from_meta()` turns a description into fully synthetic data — no real
+  value is used — so code written from the description can be run. Shared key
+  columns are drawn from a common pool so tables still join.
+
 # dumbr 0.3.0
 
 ## New in this release

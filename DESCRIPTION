@@ -5,7 +5,7 @@ Version: 0.3.0.9000
 Authors@R:
     person("Christian", "Reitan", email = "reitan.christian@gmail.com",
            role = c("cre", "aut"))
-Description: Build anonymised copies of your data for sharing, prototyping and
+Description: Build de-identified copies and descriptions of your data for sharing, prototyping and
     reproducible-research workflows. dumbr() shuffles each column
     independently to preserve marginal distributions while breaking the
     relationships between variables, with options to keep chosen relationships,

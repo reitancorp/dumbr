@@ -2,7 +2,12 @@
 
 ## New in this release
 
-* `dumbr_meta()` describes a data set without revealing its data, so you can
+* Wording: the documentation now says *safer*, not *safe*, and *de-identified*
+  rather than *anonymised*, and the README has a section on the user's
+  responsibility: how much protection the methods give depends on the data,
+  and each user has to judge whether they are useful and sufficient.
+
+* `dumbr_meta()` describes a data set without including its data values, so you can
   hand the description to a colleague or a coding agent instead of the data.
   It reports names, types, missingness, rounded 5th–95th percentiles (never the
   exact min/max), category levels only when each has at least `k`

@@ -1,6 +1,6 @@
 #' Create a dumb copy of a data file on disk
 #'
-#' A convenience wrapper around [dumbr()] that reads a data file, anonymises it
+#' A convenience wrapper around [dumbr()] that reads a data file, de-identifies it
 #' and writes the result back out. Handy when your data lives in a file rather
 #' than an in-memory object, and the building block used by [dumbr_dir()].
 #'

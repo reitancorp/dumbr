@@ -21,11 +21,17 @@ meta                                   # Markdown, ready to paste into a prompt
 dumbr_meta_write(meta, "data_description.md")
 ```
 
-It is built not to leak individuals through the metadata: ranges are rounded 5th–95th percentiles rather than min/max, category levels are named only when each has at least `k` (default 10) observations, dates are shown by month, and identifiers and free text are described by their pattern (`99999999-9999`) or length. Columns shared between tables are reported as possible joins.
+It is built to reduce the risk of revealing individuals through the metadata: ranges are rounded 5th–95th percentiles rather than min/max, category levels are named only when each has at least `k` (default 10) observations, dates are shown by month, and identifiers and free text are described by their pattern (`99999999-9999`) or length. Columns shared between tables are reported as possible joins.
 
 `dumbr_from_meta(meta, n = 200)` then generates fully synthetic data from the description — no real value is used — so the code an agent writes can be run before it ever touches the real data.
 
 Whether even aggregated metadata may leave a secure environment depends on your data-use agreements; check them.
+
+### Your responsibility
+
+dumbr makes data and metadata *safer* to share; it does not make them *safe*. How much protection the methods give depends entirely on your data: its size, rare values and rare combinations of values, how the result could be linked with other sources, and who will receive it. Shuffled data reuse real values, small data sets are easy to re-identify, and even aggregated metadata can reveal individuals. The output may still be personal data under the GDPR.
+
+It is therefore up to each user to judge whether these methods are useful and sufficiently protective for their data at all, and to follow the data-use agreements, ethical approvals and advice from their data protection officer that apply. dumbr comes with no warranty (see the licence).
 
 ### Installation
 
@@ -55,7 +61,7 @@ dumbr(df, seed = 1, mark = FALSE)
 ```
 
 Every column still holds exactly its original values, so summaries match — but
-the strong `age`–`spend` link is gone, so the data is safe to share.
+the strong `age`–`spend` link is gone, so the data is safer to share.
 `dumbr_check()` confirms both at once:
 
 ```r
@@ -104,11 +110,11 @@ dumbr(df, method = "synthetic", jitter = TRUE, sens_cols = "id", seed = 1)
 dumbr(df, method = "uniform", seed = 1)
 ```
 
-### How the anonymisation works
+### How the de-identification works
 
 A `dumbr()` call combines two ideas. First it **scrambles values** with a
-`method`, breaking the links between columns so the data is safe to share — the
-three methods trade realism for anonymity:
+`method`, breaking the links between columns so the data is safer to share — the
+three methods trade realism for protection:
 
 | `method` | What it does | Reach for it when |
 |---|---|---|
@@ -133,7 +139,7 @@ dumbr_check(df, dumbr(df, seed = 1))  # or check a specific dumb set
 #> max |correlation|:  original 0.82  ->  dumb 0.04
 ```
 
-#### Anonymising identifiers
+#### Pseudonymising identifiers
 
 The scramble methods *break* row identity; sometimes you instead want to *keep*
 the identity but strip its meaning — an opaque key that still joins across tables
@@ -150,8 +156,11 @@ dumbr(visits,   id_cols = "pid", seed = 7)  # "A7X" -> 94a06d5da4c3bc94 (same!)
 Because the code depends only on the value and the seed, **passing the same
 `seed` to every file keeps joins working across a whole multi-file project** —
 so a pseudonymised `dumbr_dir()` run stays relationally intact. Unlike a shuffled
-value, a pseudonym is a genuine one-way replacement, so it is safe for direct
-identifiers (names, SSNs, …).
+value, a pseudonym does not reuse the original value, so it is better suited to
+direct identifiers (names, SSNs, …) than shuffling. Note that the `seed` works as
+a key: anyone who has it can recompute the code for any candidate value, and
+identifiers such as personal identity numbers can be enumerated. Keep the seed
+secret, and remember that pseudonymised data usually remain personal data.
 
 #### Files and directories
 

@@ -1,10 +1,10 @@
-#' Describe a data set without revealing its data
+#' Describe a data set without including its data values
 #'
 #' `dumbr_meta()` builds a description of a data set — column names, types,
 #' missingness, the shape of each column and the keys that link tables — that
 #' you can hand to a colleague or a coding agent instead of the data itself.
-#' No rows leave your environment, and the description is built to avoid
-#' leaking individuals through the metadata:
+#' No rows leave your environment, and the description is built to reduce
+#' the risk of revealing individuals through the metadata:
 #'
 #' * numeric and date ranges are reported as rounded 5th–95th percentiles, never
 #'   the exact minimum and maximum (the oldest patient is often one person);
@@ -27,8 +27,10 @@
 #'
 #' Use [dumbr_from_meta()] to turn a description into a fully synthetic data set
 #' that code can be run against, and `format()` or `print()` to get Markdown you
-#' can paste into a prompt. Whether even aggregated metadata may leave a secure
-#' environment depends on your data-use agreements; checking that is up to you.
+#' can paste into a prompt. How much protection this gives depends on your data (size, rare values and
+#' combinations, what it could be linked with). It is up to you to judge whether
+#' it is sufficient, and whether even aggregated metadata may leave a secure
+#' environment under your data-use agreements.
 #'
 #' @param x A `data.frame`, tibble or `matrix`, a named list of them, or a path
 #'   to a data file or a directory of data files.

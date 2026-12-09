@@ -1,6 +1,6 @@
 #' Create a dumb data set from your own data
 #'
-#' `dumbr()` builds an anonymised ("dumb") copy of a data set. By default it
+#' `dumbr()` builds a de-identified ("dumb") copy of a data set. By default it
 #' shuffles every column independently, which preserves each column's
 #' distribution (so a summary / baseline table stays meaningful) while breaking
 #' the relationships between columns (so a regression on the dumb data is not
@@ -27,7 +27,7 @@
 #'     the distribution (and missing-value rate) on average.
 #'   * `"uniform"` draws uniformly from each column's *distinct* values, keeping
 #'     only the set of possible values and discarding their frequencies (the
-#'     strongest anonymisation). `NA` counts as a value when the column has any.
+#'     strongest scramble). `NA` counts as a value when the column has any.
 #' @param by Optional character vector of column names. When supplied, shuffling
 #'   / synthesis happens *within* each group defined by these columns, and the
 #'   `by` columns themselves are left intact. This preserves group-level
@@ -48,7 +48,9 @@
 #'   across files, and across runs — which keeps joins and repeated-ID (panel)
 #'   structure intact while removing the original values. Missing values stay
 #'   missing. Unlike a value drawn by the scramble methods, a pseudonym is a
-#'   genuine one-way replacement, so it is safe for direct identifiers. To keep
+#'   replacement that does not reuse the original value, so it is better suited
+#'   to direct identifiers than shuffling. The `seed` works as a key: keep it
+#'   secret, since anyone with it can recompute codes for candidate values. To keep
 #'   IDs consistent across a multi-file project, pass the same `seed` to each
 #'   call (e.g. via [dumbr_dir()]).
 #' @param sens_cols Optional character vector of column names to drop before
@@ -63,12 +65,12 @@
 #' @param secure If `TRUE`, seed base R's generator using true randomness from
 #'   the \pkg{random} package (random.org). Falls back to base R with a message
 #'   if the package is unavailable or offline. Defaults to `FALSE`.
-#' @param mark Stamp the result so it cannot be confused with real data.
+#' @param mark Stamp the result so it is hard to confuse with real data.
 #'   `TRUE` (default) prepends a marker column named `dumb` (all `TRUE`);
 #'   a string uses that column name instead; `FALSE` adds no marker. Matrix
 #'   inputs receive a `dumb` attribute rather than a column.
 #'
-#' @return An anonymised object of the same class as `x` (`data.frame`, tibble
+#' @return A de-identified object of the same class as `x` (`data.frame`, tibble
 #'   or `matrix`), marked as dumb data unless `mark = FALSE`.
 #'
 #' @examples

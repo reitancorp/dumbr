@@ -40,7 +40,7 @@ A \code{data.frame} (one row per file) with columns \code{input}, \code{output},
 }
 \description{
 Applies \code{\link[=dumbr_file]{dumbr_file()}} to each matching data file in a directory. Useful for
-multi-file projects where you want a full anonymised copy of a data folder to
+multi-file projects where you want a full de-identified copy of a data folder to
 develop against.
 }
 \details{

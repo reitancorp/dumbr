@@ -1,7 +1,7 @@
 #' Create dumb copies of every data file in a directory
 #'
 #' Applies [dumbr_file()] to each matching data file in a directory. Useful for
-#' multi-file projects where you want a full anonymised copy of a data folder to
+#' multi-file projects where you want a full de-identified copy of a data folder to
 #' develop against.
 #'
 #' By default the dumb files are written to `output_dir` (a sibling folder

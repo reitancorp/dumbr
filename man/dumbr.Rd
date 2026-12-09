@@ -35,7 +35,7 @@ column's distribution exactly.
 the distribution (and missing-value rate) on average.
 \item \code{"uniform"} draws uniformly from each column's \emph{distinct} values, keeping
 only the set of possible values and discarding their frequencies (the
-strongest anonymisation). \code{NA} counts as a value when the column has any.
+strongest scramble). \code{NA} counts as a value when the column has any.
 }}
 
 \item{by}{Optional character vector of column names. When supplied, shuffling
@@ -61,7 +61,9 @@ IDs become random-looking codes). The mapping is deterministic given
 across files, and across runs — which keeps joins and repeated-ID (panel)
 structure intact while removing the original values. Missing values stay
 missing. Unlike a value drawn by the scramble methods, a pseudonym is a
-genuine one-way replacement, so it is safe for direct identifiers. To keep
+replacement that does not reuse the original value, so it is better suited
+to direct identifiers than shuffling. The \code{seed} works as a key: keep it
+secret, since anyone with it can recompute codes for candidate values. To keep
 IDs consistent across a multi-file project, pass the same \code{seed} to each
 call (e.g. via \code{\link[=dumbr_dir]{dumbr_dir()}}).}
 
@@ -82,17 +84,17 @@ values are unlikely to appear. Defaults to \code{FALSE}.}
 the \pkg{random} package (random.org). Falls back to base R with a message
 if the package is unavailable or offline. Defaults to \code{FALSE}.}
 
-\item{mark}{Stamp the result so it cannot be confused with real data.
+\item{mark}{Stamp the result so it is hard to confuse with real data.
 \code{TRUE} (default) prepends a marker column named \code{dumb} (all \code{TRUE});
 a string uses that column name instead; \code{FALSE} adds no marker. Matrix
 inputs receive a \code{dumb} attribute rather than a column.}
 }
 \value{
-An anonymised object of the same class as \code{x} (\code{data.frame}, tibble
+A de-identified object of the same class as \code{x} (\code{data.frame}, tibble
 or \code{matrix}), marked as dumb data unless \code{mark = FALSE}.
 }
 \description{
-\code{dumbr()} builds an anonymised ("dumb") copy of a data set. By default it
+\code{dumbr()} builds a de-identified ("dumb") copy of a data set. By default it
 shuffles every column independently, which preserves each column's
 distribution (so a summary / baseline table stays meaningful) while breaking
 the relationships between columns (so a regression on the dumb data is not
